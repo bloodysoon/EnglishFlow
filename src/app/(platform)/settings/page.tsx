@@ -8,12 +8,14 @@ import { ChangePasswordForm } from "@/components/settings/change-password-form";
 import { LearningSettingsForm } from "@/components/settings/learning-settings-form";
 import { NotificationSettingsForm } from "@/components/settings/notification-settings-form";
 import { SettingsSection } from "@/components/settings/settings-section";
+import { TimeZoneSettings } from "@/components/settings/time-zone-settings";
 import { buttonClasses } from "@/components/ui/button";
 import { riseStyle } from "@/components/ui/rise";
 import { logoutAction } from "@/features/auth/actions/logout.action";
 import { getAuthDictionary } from "@/features/i18n/auth";
-import { getPlatformI18n } from "@/features/i18n/platform";
+import { dateLocale, getPlatformI18n } from "@/features/i18n/platform";
 import { getLearningOverview } from "@/features/learning/queries";
+import { ensureTimeZone } from "@/features/time-zone/time-zone";
 import { ACCENT_COOKIE, parseAccent } from "@/features/rewards/levels";
 import { getLearningSettings, getNotificationPrefs } from "@/features/settings/profile";
 import { cookies } from "next/headers";
@@ -48,7 +50,8 @@ export default async function SettingsPage() {
     getLearningOverview(supabase),
     cookies(),
   ]);
-  const notificationPrefs = await getNotificationPrefs(supabase, user?.id ?? "");
+  // Read-only: with no device zone, ensureTimeZone never registers anything.
+  const [notificationPrefs, timeZone] = await Promise.all([getNotificationPrefs(supabase, user?.id ?? ""), ensureTimeZone(supabase, null)]);
   const s = t.settings;
   const { form } = getAuthDictionary(locale);
   const goalOptions = app.dailyGoalOptions.filter((g) => effectiveDailyGoal(plan, g) === g);
@@ -97,6 +100,12 @@ export default async function SettingsPage() {
       </div>
 
       <div className="rise" style={riseStyle(3)}>
+        <SettingsSection id="time-zone" title={s.timeZoneTitle} description={s.timeZoneDescription}>
+          <TimeZoneSettings initial={timeZone} dateLocale={dateLocale(locale)} t={s} sessionEnded={t.common.sessionEnded} />
+        </SettingsSection>
+      </div>
+
+      <div className="rise" style={riseStyle(4)}>
         <SettingsSection id="appearance" title={s.appearanceTitle} description={s.appearanceDescription}>
           <AppearanceSettings initialTheme={theme} initialLocale={locale} t={s} />
           <AccentPicker
@@ -107,7 +116,7 @@ export default async function SettingsPage() {
         </SettingsSection>
       </div>
 
-      <div className="rise" style={riseStyle(4)}>
+      <div className="rise" style={riseStyle(5)}>
         <SettingsSection id="account" title={s.accountTitle} description={s.accountDescription}>
           <div>
             <h3 className="font-black uppercase">{s.changePassword}</h3>

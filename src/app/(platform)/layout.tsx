@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { DuelInviteListener } from "@/components/duels/duel-invite-listener";
 import { DataCredits } from "@/components/learn/data-credits";
 import { PlatformSidebar } from "@/components/platform/sidebar";
+import { TimeZoneRegistrar } from "@/components/platform/time-zone-registrar";
 import { isAdminUser } from "@/features/admin/roles";
 import { getLandingDictionary } from "@/features/i18n/landing";
 import { getPlatformI18n } from "@/features/i18n/platform";
@@ -57,6 +58,7 @@ export default async function PlatformLayout({
         </footer>
       </main>
       <DuelInviteListener userId={user.id} t={t.duels} />
+      <TimeZoneRegistrar userId={user.id} />
     </div>
   );
 }
