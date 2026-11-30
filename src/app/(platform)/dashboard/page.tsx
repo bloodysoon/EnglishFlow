@@ -96,7 +96,8 @@ export default async function DashboardPage() {
   const r = t.rewards;
   const a = t.achievements;
   const number = (n: number) => n.toLocaleString(dateLocale(locale));
-  const goals = closestGoals(result.tracks);
+  // Held levels (reached, waiting for the record) can't be finished by learning more: not a goal.
+  const goals = closestGoals(result.tracks.filter((t) => t.hold === null));
   const title = levelTitle(level.level);
   const frame = frameForLevel(level.level);
   const freezesLeft = Math.max(

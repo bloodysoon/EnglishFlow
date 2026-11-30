@@ -9,10 +9,12 @@ import { chipClasses } from "@/components/ui/chip";
 import { riseStyle } from "@/components/ui/rise";
 import {
   dayUpTo,
+  isRecorded,
   unlocksByDay,
   type TimelineWord,
 } from "@/features/achievements/timeline";
 import { duelsByDay } from "@/features/duels/duels";
+import { getMyLedger } from "@/features/achievements/queries";
 import { getDuels } from "@/features/duels/queries";
 import { friendsByDay } from "@/features/friends/friends";
 import { getFriendEvents } from "@/features/friends/queries";
@@ -33,6 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // achievements unlocked that day.
 export default async function TimelinePage() {
   const supabase = await createClient();
+  const ledger = getMyLedger(supabase);
   const [learning, friends, duels, { locale, t }] = await Promise.all([
     getTimeline(supabase),
     // Friends are extra here: if they fail to load, the timeline still shows.
@@ -58,7 +61,9 @@ export default async function TimelinePage() {
   ].sort((a, b) => (a.day < b.day ? -1 : 1));
   const h = t.history;
   const a = t.achievements;
-  const unlocks = unlocksByDay(days);
+  // Only what the permanent record holds (nothing when it can't be read).
+  const recorded = isRecorded((await ledger).recorded);
+  const unlocks = new Map([...unlocksByDay(days)].map(([day, list]) => [day, list.filter(recorded)]));
   const date = new Intl.DateTimeFormat(dateLocale(locale), {
     dateStyle: "full",
     timeZone: "UTC",

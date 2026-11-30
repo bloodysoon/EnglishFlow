@@ -1,0 +1,21 @@
+{
+  "source": "englishflow-mobile",
+  "entry": "backend-proposals/achievements/functions/achievements-sync/index.ts",
+  "files": {
+    "backend-proposals/achievement-sources/source-units.ts": "e54f9451d937a145dde75764536d33b73769c46a9077be5d2fc61d24223624cc",
+    "backend-proposals/achievements/functions/achievements-sync/index.ts": "a75e6d22a5ed0b42b30a060f9086d9e03d6a1eb93ac784ab12f08b2ed3298d5e",
+    "backend-proposals/achievements/functions/achievements-sync/providers.ts": "1fa2da1e9b3f9d5c3e93c0595274970858581d350ec6cd725388ac5c9e727f86",
+    "backend-proposals/achievements/functions/achievements-sync/sync.ts": "53d538840e686ad62a61aad3ffe9b7044a4af04da95e3875e213136fca153744",
+    "backend-proposals/duel-achievements/duel-units.ts": "7db2dcb05194310a53a9630f024d0b6fa3118317cbafecac081fe2b64f3ab3d4",
+    "src/features/achievements/achievements-api.ts": "c75d900f0ee307c43957c0baf819a1fea08d078d466968b3bcef02c26d850df1",
+    "src/features/achievements/achievements-v1-view.ts": "6b887682bf71bbcacf5f4fd0aa995ae24446bf5589f373af7bc96042e9bdc13b",
+    "src/features/achievements/achievements.ts": "5cb7fdd070f862190060f212866c14657ce9824ea703c0701697112cac656195",
+    "src/features/achievements/catalog.ts": "3adc5684580e7906d9f2a0879e3113849352f6d08e14fd30e8123b9706a8b465",
+    "src/features/achievements/evaluate-v1.ts": "bf9fe28b6768e6e7bf6b123f5b15d884e4258d9072ef8d98f6f037af556cd574",
+    "src/features/achievements/ledger-overlay.ts": "7bed80d713d82c83671079992649b0835029d81daa2bad6ddd8dbfb8195220a8",
+    "src/features/learning/streak-freezes.ts": "90b665bc87d05137f7ce69261697b719dc8febfa8569f3f74cf9826e3a52df3c",
+    "src/features/learning/summary.ts": "06348b31091fda50ea1599fedceed493be11a7e9079c9d68d3c468321ba45276",
+    "src/features/statistics/statistics.ts": "66ca9d80d837796573ef83b83095fd647caa4e64d72019bbbca069c5cbb9a846",
+    "src/lib/read-only-ui-test.ts": "40048f286f5974606ed0dfabe1bf94d225163c872cc3e3eb93408d0129c865dc"
+  }
+}

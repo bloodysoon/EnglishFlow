@@ -1,6 +1,6 @@
 import { learnerLevel } from "@/features/leitner/xp";
 import { activitySummary, longestStreak, reviewsOf, type DayActivity } from "@/features/learning/statistics";
-import { achievements, BADGE_IDS, type BadgeId, type TrackId } from "./achievements";
+import { achievements, BADGE_IDS, TRACKS, type BadgeId, type TrackId } from "./achievements";
 
 export type TimelineWord = { id: string; lemma: string; known?: boolean };
 
@@ -19,6 +19,12 @@ export type TimelineDay = DayActivity & {
 };
 
 export type Unlock = { kind: "track"; id: TrackId; target: number } | { kind: "badge"; id: BadgeId };
+
+// A replayed unlock's id in the achievement catalog (a track's levels are 1-based).
+export const unlockCatalogId = (u: Unlock) =>
+  u.kind === "badge" ? `badge:${u.id}` : `track:${u.id}:${(TRACKS[u.id] as readonly number[]).indexOf(u.target) + 1}`;
+// The replay finds the day something was reached; the permanent record decides that it is unlocked.
+export const isRecorded = (recorded: ReadonlySet<string>) => (u: Unlock) => recorded.has(unlockCatalogId(u));
 
 // When each achievement was first unlocked: the days are replayed one by
 // one through the same rules as the achievements page.

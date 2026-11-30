@@ -8,6 +8,7 @@ import { getWritingStats } from "@/features/writing/history";
 import { logSupabaseError } from "@/lib/supabase/log-error";
 import { parseTimeZone, TIME_ZONE_COOKIE } from "@/lib/timezone";
 import { achievements } from "./achievements";
+import { recordedResult } from "./ledger-overlay";
 
 type Extras = {
   nightReviews: number;
@@ -39,18 +40,50 @@ async function getExtras(supabase: SupabaseClient): Promise<Extras> {
   };
 }
 
-// Everything the achievement rules read, for the signed-in learner.
-export async function getMyAchievements(supabase: SupabaseClient) {
-  const [stats, overview, hardWords, writing, extras] = await Promise.all([
+// Saves what the server can verify: the deployed achievements-sync Edge Function (the same one the mobile app calls),
+// with the learner's own session. The server re-reads the learner's data, decides, and records in achievement_unlocks;
+// it allows one sync a minute (429 otherwise). Never throws; waits at most SYNC_WAIT_MS.
+const SYNC_WAIT_MS = 4_000;
+export async function syncAchievements(supabase: SupabaseClient): Promise<void> {
+  try {
+    await Promise.race([supabase.functions.invoke("achievements-sync", { method: "POST" }), new Promise((r) => setTimeout(r, SYNC_WAIT_MS))]);
+  } catch {
+    // the record is read as it is
+  }
+}
+
+// The permanent record: the learner's achievement_unlocks ids (RLS: own rows only), and the ids the server keeps
+// behind a trust check (achievement_catalog.trust_source). available = false: the record couldn't be read, so
+// nothing may be shown as unlocked (and nothing published from it).
+export async function getMyLedger(supabase: SupabaseClient): Promise<{ available: boolean; recorded: Set<string>; gated: Set<string> }> {
+  const [rows, gates] = await Promise.all([
+    supabase.from("achievement_unlocks").select("achievement_id"),
+    supabase.from("achievement_catalog").select("id").not("trust_source", "is", null),
+  ]);
+  if (gates.error) logSupabaseError("[Achievements] Catalog failed", gates.error);
+  const gated = new Set((gates.data ?? []).map((r) => String(r.id)));
+  if (rows.error || !Array.isArray(rows.data)) {
+    if (rows.error) logSupabaseError("[Achievements] Permanent record failed", rows.error);
+    return { available: false, recorded: new Set(), gated };
+  }
+  return { available: true, recorded: new Set(rows.data.map((r) => String(r.achievement_id))), gated };
+}
+
+// Everything the achievement rules read, for the signed-in learner. The rules run here for progress only: what is
+// unlocked comes from the permanent record (ledger-overlay.ts, shared with the mobile app), after a sync.
+export async function getMyAchievements(supabase: SupabaseClient, { sync = true }: { sync?: boolean } = {}) {
+  const ledger = (sync ? syncAchievements(supabase) : Promise.resolve()).then(() => getMyLedger(supabase));
+  const [stats, overview, hardWords, writing, extras, record] = await Promise.all([
     getStatistics(supabase),
     getLearningOverview(supabase),
     getHardWords(supabase, 50),
     getWritingStats(supabase),
     getExtras(supabase),
+    ledger,
   ]);
   const summary = activitySummary(stats.days);
 
-  const result = achievements({
+  const local = achievements({
     days: stats.days,
     levels: stats.levels,
     perBox: overview.perBox,
@@ -71,7 +104,8 @@ export async function getMyAchievements(supabase: SupabaseClient) {
     ...extras,
   });
 
-  return { result, overview, stats };
+  const result = recordedResult(local, record.recorded, record.gated);
+  return { result, overview, stats, ledgerAvailable: record.available };
 }
 
 // Share of learners holding each badge; null until enough learners have a

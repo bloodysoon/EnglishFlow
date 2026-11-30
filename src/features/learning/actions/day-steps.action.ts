@@ -2,7 +2,8 @@
 
 import { z } from "zod";
 
-import { unlockTimes } from "@/features/achievements/timeline";
+import { getMyLedger } from "@/features/achievements/queries";
+import { isRecorded, unlockTimes } from "@/features/achievements/timeline";
 import { dateLocale, getPlatformI18n } from "@/features/i18n/platform";
 import { createClient } from "@/lib/supabase/server";
 import { getDaySteps, getTimeline, type DayStep } from "../queries";
@@ -27,14 +28,17 @@ export async function getDayStepsAction(
   if (!user) return { success: false, error: "not_signed_in" };
 
   try {
-    const [steps, days, { locale, t }] = await Promise.all([
+    const [steps, days, { locale, t }, ledger] = await Promise.all([
       getDaySteps(supabase, user.id, parsed.data),
       getTimeline(supabase),
       getPlatformI18n(),
+      getMyLedger(supabase),
     ]);
     const { achievements: a, notifications: n } = t;
     const number = (n: number) => n.toLocaleString(dateLocale(locale));
-    const unlocks = unlockTimes(days, parsed.data, steps).map(
+    // Only what the permanent record holds.
+    const recorded = isRecorded(ledger.recorded);
+    const unlocks = unlockTimes(days, parsed.data, steps).filter(({ unlock }) => recorded(unlock)).map(
       ({ unlock: u, at }) => ({
         // Same wording as the notification bell.
       heading: u.kind === "track" ? n.newMilestone : n.newBadge,

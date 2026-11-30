@@ -54,7 +54,7 @@ export default async function AchievementsPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const [{ result, stats, overview }, { locale, t }, rarity] = await Promise.all([
+  const [{ result, stats, overview, ledgerAvailable }, { locale, t }, rarity] = await Promise.all([
     getAchievementsAndPublish(supabase, user.id),
     getPlatformI18n(),
     getBadgeRarity(supabase),
@@ -94,6 +94,11 @@ export default async function AchievementsPage() {
         </p>
         <p className="mt-1 text-sm font-bold">{fill(a.unlocked, { n: result.unlocked, total: result.total })}</p>
         <ProgressBar label={a.overall} value={result.unlocked} max={result.total} tone="bg-primary" />
+        {!ledgerAvailable && (
+          <p role="status" className="mt-3 text-sm font-bold">
+            {a.recordUnavailable}
+          </p>
+        )}
       </section>
 
       {/* Badges */}
@@ -110,6 +115,8 @@ export default async function AchievementsPage() {
               ? { name: a.secret, description: a.secretHint }
               : a.badgeList[id];
             const share = rarity?.[id] ?? (rarity ? 0 : null);
+            // Reached on this device's data but not in the permanent record: never shown as earned.
+            const hold = hidden ? null : result.badgeHolds[id];
             return (
               <li
                 key={id}
@@ -135,7 +142,7 @@ export default async function AchievementsPage() {
                   <span className="block text-lg leading-tight font-black uppercase">{name}</span>
                   <span className="mt-1 block text-sm font-semibold">{fill(description, badgeValues[id] ?? {})}</span>
                   <span className="mt-2 flex flex-wrap gap-x-3 text-[10px] font-black tracking-wider uppercase">
-                    <span>{earned ? `✓ ${a.earned}` : a.locked}</span>
+                    <span>{earned ? `✓ ${a.earned}` : hold === "gated" ? a.heldGated : hold === "saving" ? a.heldSaving : a.locked}</span>
                     {share !== null && !hidden && <span>{fill(a.rarity, { pct: percent(share) })}</span>}
                   </span>
                 </span>
@@ -197,7 +204,13 @@ export default async function AchievementsPage() {
                   <div className="flex items-baseline justify-between gap-2 text-xs font-black uppercase">
                     <span>{fill(a.tierOf, { tier: track.tier, total: track.targets.length })}</span>
                     <span className="text-muted">
-                      {done ? a.maxed : fill(a.progress, { value: number(track.value), target: number(track.next!) })}
+                      {done
+                        ? a.maxed
+                        : track.hold === "gated"
+                          ? a.heldGated
+                          : track.hold === "saving"
+                            ? a.heldSaving
+                            : fill(a.progress, { value: number(track.value), target: number(track.next!) })}
                     </span>
                   </div>
                   <ProgressBar

@@ -38,7 +38,7 @@ export async function getNotificationsAction(): Promise<
     // Only the work the learner asked for: achievements need several queries.
     const [{ locale, t }, mine, due, friends] = await Promise.all([
       getPlatformI18n(),
-      wantsAchievements ? getMyAchievements(supabase) : null,
+      wantsAchievements ? getMyAchievements(supabase, { sync: false }) : null,
       prefs.dueWords
         ? // !inner: words hidden by RLS (unpublished sets) drop out of the count too.
           supabase

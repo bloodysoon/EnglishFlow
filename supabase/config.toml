@@ -437,3 +437,13 @@ entrypoint = "./functions/duel-invite-push/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/duel-invite-push/*.html" ]
+
+# Vendored from englishflow-mobile (scripts/achievements-sync-bundle/vendor.mjs): never edit it here.
+# The function always verifies the caller with the Auth server (auth.getUser) before any privileged call.
+# verify_jwt = true: the gateway also checks the JWT. Set false ONLY if the project signs user tokens with
+# asymmetric JWT signing keys that the hosted gateway check cannot verify; the in-function check still applies.
+[functions.achievements-sync]
+enabled = true
+verify_jwt = true
+import_map = "./functions/achievements-sync/deno.json"
+entrypoint = "./functions/achievements-sync/index.ts"

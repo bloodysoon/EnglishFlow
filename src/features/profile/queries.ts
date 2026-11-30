@@ -34,9 +34,12 @@ export async function getAchievementsAndPublish(supabase: SupabaseClient, userId
   const { overview, result } = data;
   const showcase = showcaseSchema.catch([]).parse(pinned.data?.showcase ?? []);
   const stats = publicStats(result, overview.level.level, overview.streak, overview.today, showcase, equipped);
-  const { error } = await supabase.from("profiles").update({ public_stats: stats }).eq("id", userId);
-  // The page still works with a stale snapshot.
-  if (error) logSupabaseError("[Profile] Saving the public snapshot failed", error);
+  // Never publish from an unreadable record: it would show "no badges" on the public profile.
+  if (data.ledgerAvailable) {
+    const { error } = await supabase.from("profiles").update({ public_stats: stats }).eq("id", userId);
+    // The page still works with a stale snapshot.
+    if (error) logSupabaseError("[Profile] Saving the public snapshot failed", error);
+  }
   return { ...data, publicStats: stats };
 }
 
