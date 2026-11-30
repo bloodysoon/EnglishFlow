@@ -148,3 +148,18 @@ describe("grouped as on the original page, and New for 24 hours", () => {
     expect(isNewCard(reviews, now + 24 * 60 * 60 * 1000)).toBe(false);
   });
 });
+
+describe("recently unlocked: dated ledger rows only", () => {
+  it("newest first, ties by id, undated (backfilled) and device-reached ones left out, at most 4", () => {
+    const rows = new Map<string, string | null>([
+      ["badge:weekendWarrior", "2026-11-22T10:00:00Z"],
+      ["badge:comeback", "2026-11-22T10:00:00Z"],
+      ["badge:firstStep", null], // backfilled: earned before the record existed
+      ["track:reviews:1", "2026-11-21T10:00:00Z"],
+    ]);
+    const c = buildCollection(CATALOG, rows, achievements({ ...zero, words: 1000 }));
+    expect(c.recent.map((s) => s.unit.id)).toEqual(["badge:comeback", "badge:weekendWarrior", "track:reviews:1"]);
+    const many = buildCollection(CATALOG, new Map(CATALOG.units.slice(0, 9).map((u, i) => [u.id, `2026-11-0${i + 1}T00:00:00Z`])), null);
+    expect(many.recent).toHaveLength(4);
+  });
+});

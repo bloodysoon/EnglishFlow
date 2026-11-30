@@ -13,7 +13,11 @@ export const MAX_DAILY_GOAL = 100;
 export const learningSettingsSchema = z.object({
   translationLanguage: z.enum(TRANSLATION_LANGUAGES),
   dailyGoal: z.number().int().min(1).max(MAX_DAILY_GOAL),
+  // Words to mark "I already know" a day (profiles.known_goal, 1–100, no plan limit).
+  knownGoal: z.number().int().min(1).max(MAX_DAILY_GOAL),
 });
+// profiles.known_goal's column default.
+export const DEFAULT_KNOWN_GOAL = 10;
 
 export type LearningSettings = z.infer<typeof learningSettingsSchema>;
 

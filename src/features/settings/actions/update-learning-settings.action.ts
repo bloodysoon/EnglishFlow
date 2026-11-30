@@ -31,6 +31,7 @@ export async function updateLearningSettingsAction(input: unknown): Promise<Resu
       .update({
         translation_language: parsed.data.translationLanguage,
         daily_goal: parsed.data.dailyGoal,
+        known_goal: parsed.data.knownGoal,
         updated_at: new Date().toISOString(),
       })
       .eq("id", user.id)

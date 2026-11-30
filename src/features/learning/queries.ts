@@ -582,3 +582,21 @@ export async function pickDictionaryCards(
 export function pickKnownWords(supabase: SupabaseClient, language: "ru" | "ro" | "id", count = 10) {
   return cardsFor(supabase, "pick_known_words", count, language);
 }
+
+// Words the learner marked "I already know" on `day` (UTC, like the rest of "today"): their word_known events.
+// null when it couldn't be read (shown as unknown, never as 0).
+export async function getKnownOnDay(supabase: SupabaseClient, day: string): Promise<number | null> {
+  const from = `${day}T00:00:00Z`;
+  const to = new Date(Date.parse(from) + 86_400_000).toISOString();
+  const { count, error } = await supabase
+    .from("xp_events")
+    .select("word_id", { count: "exact", head: true })
+    .eq("reason", "word_known")
+    .gte("created_at", from)
+    .lt("created_at", to);
+  if (error) {
+    logSupabaseError("[Learn] Known today failed", error);
+    return null;
+  }
+  return count ?? 0;
+}

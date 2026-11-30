@@ -45,7 +45,7 @@ export type AchievementCollection = {
   units: UnitState[]; // catalog order
   counts: Tally;
   byCategory: Record<string, Tally>;
-  recent: UnitState[]; // newest unlocks first
+  recent: UnitState[]; // ledger rows with a real unlock date, newest first (at most 4)
   upNext: UnitState[]; // locked, closest to done
 };
 
@@ -55,7 +55,7 @@ export function buildCollection(
   catalog: Catalog,
   ledger: ReadonlyMap<string, string | null> | null,
   local: LocalEvaluation | null,
-  { recentLimit = 5, upNextLimit = 3 }: { recentLimit?: number; upNextLimit?: number } = {},
+  { recentLimit = 4, upNextLimit = 3 }: { recentLimit?: number; upNextLimit?: number } = {},
 ): AchievementCollection {
   const value = (u: CatalogUnit): number | null => {
     if (!local || !u.original) return null;
@@ -95,10 +95,11 @@ export function buildCollection(
       c.unlocked++;
     }
   }
-  const time = (s: UnitState) => (s.unlockedAt ? Date.parse(s.unlockedAt) : -Infinity);
+  // Recently unlocked: ledger rows with their real date only (a backfilled row's date is the first sync's, and a unit
+  // reached on this device has no row yet), newest first; ties by id, so the order is stable.
   const recent = units
-    .filter((s) => s.status === "unlocked")
-    .sort((a, b) => time(b) - time(a) || (a.unit.id < b.unit.id ? -1 : a.unit.id > b.unit.id ? 1 : 0))
+    .filter((s) => s.status === "unlocked" && s.unlockedAt !== null)
+    .sort((a, b) => Date.parse(b.unlockedAt!) - Date.parse(a.unlockedAt!) || (a.unit.id < b.unit.id ? -1 : a.unit.id > b.unit.id ? 1 : 0))
     .slice(0, recentLimit);
   const ratio = (s: UnitState) => s.progress!.value / s.progress!.target;
   const upNext = units

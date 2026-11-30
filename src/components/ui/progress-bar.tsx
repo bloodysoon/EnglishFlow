@@ -22,7 +22,7 @@ export function ProgressBar({
       aria-valuemax={max}
       className={`overflow-hidden border-line bg-surface ${className}`}
     >
-      <div className={`h-full ${tone}`} style={{ width: `${percent}%` }} />
+      <div className={`h-full ${tone} transition-[width] duration-500 ease-out motion-reduce:transition-none`} style={{ width: `${percent}%` }} />
     </div>
   );
 }

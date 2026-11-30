@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createClient } from "@/lib/supabase/server";
 import { getAppSettings, type AppSettings } from "./app-settings";
-import { learningSettingsSchema, readNotificationPrefs, type LearningSettings, type NotificationPrefs } from "./schemas";
+import { DEFAULT_KNOWN_GOAL, learningSettingsSchema, readNotificationPrefs, type LearningSettings, type NotificationPrefs } from "./schemas";
 
 // Server only. The learner's saved settings plus the app-wide options
 // (goal choices, defaults) from the admin panel. Before the learner saves
@@ -19,18 +19,19 @@ export async function getLearningSettings(): Promise<{ settings: LearningSetting
   ] = await Promise.all([getAppSettings(supabase), supabase.auth.getUser()]);
 
   const { data } = user
-    ? await supabase.from("profiles").select("translation_language, daily_goal").eq("id", user.id).maybeSingle()
+    ? await supabase.from("profiles").select("translation_language, daily_goal, known_goal").eq("id", user.id).maybeSingle()
     : { data: null };
 
   const saved = learningSettingsSchema.safeParse({
     translationLanguage: data?.translation_language,
     dailyGoal: data?.daily_goal,
+    knownGoal: data?.known_goal ?? DEFAULT_KNOWN_GOAL,
   });
 
   return {
     settings: saved.success
       ? saved.data
-      : { translationLanguage: app.defaultTranslationLanguage, dailyGoal: app.defaultDailyGoal },
+      : { translationLanguage: app.defaultTranslationLanguage, dailyGoal: app.defaultDailyGoal, knownGoal: DEFAULT_KNOWN_GOAL },
     app,
   };
 }

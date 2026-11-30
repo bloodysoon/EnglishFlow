@@ -58,7 +58,7 @@ export type Collection = {
   counts: Counts;
   percent: number; // recorded / total, 0–100, one decimal: from the ledger only
   byCategory: Record<Category, Counts>; // by visible category
-  recent: UnitView[]; // recorded, newest first
+  recent: UnitView[]; // ledger rows with a real unlock date, newest first (at most 4)
   completionist: { recorded: number; required: number }; // its prerequisites with a ledger row
   issues: Issues;
 };
@@ -170,11 +170,12 @@ export function buildCollection(input: {
     byCategory[v.category].total++;
     byCategory[v.category][v.status]++;
   }
-  const time = (v: UnitView) => (v.recordedAt ? Date.parse(v.recordedAt) : -Infinity);
+  // Recently unlocked: ledger rows with their real date only (a backfilled row's date is the first sync's, and a unit
+  // reached on this device has no row yet), newest first; ties by id, so the order is stable.
   const recent = units
-    .filter((v) => v.status === "recorded")
-    .sort((a, b) => time(b) - time(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-    .slice(0, input.recentLimit ?? 5);
+    .filter((v) => v.status === "recorded" && v.recordedAt !== null)
+    .sort((a, b) => Date.parse(b.recordedAt!) - Date.parse(a.recordedAt!) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .slice(0, input.recentLimit ?? 4);
   if (input.serverCatalogVersion != null && input.serverCatalogVersion !== CATALOG_VERSION) issues.catalogMismatch = true;
 
   return {

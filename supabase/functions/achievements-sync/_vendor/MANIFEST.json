@@ -8,7 +8,7 @@
     "backend-proposals/achievements/functions/achievements-sync/sync.ts": "53d538840e686ad62a61aad3ffe9b7044a4af04da95e3875e213136fca153744",
     "backend-proposals/duel-achievements/duel-units.ts": "6599497015c71a9a68c3e64d42c07ec222a66c3ee1062b86fb45d96d407ab0e1",
     "src/features/achievements/achievements-api.ts": "dc087e41ac0c45083f9030ac00340f7a54d944fc44aa781397b83e39a8e4387f",
-    "src/features/achievements/achievements-v1-view.ts": "ab92925d50a922e0992835b7331b65d13a75b26b5297cb6c592c1064b84d3cd0",
+    "src/features/achievements/achievements-v1-view.ts": "525de1c867c67690f13d0ba2bebe2bbc4c0cf6b9e24225450d0a38243db31c6c",
     "src/features/achievements/achievements.ts": "6b3971d154321c7e941168da7c9c00e212c6ca527e3d35828e8f7f7b38ac5f83",
     "src/features/achievements/catalog.ts": "c48468de31775e4de85991f3d50352049f2af7fb2088f0f0501ca0694043a7f8",
     "src/features/achievements/evaluate-v1.ts": "2552f1ee15e2a4562220e8704cf9e2146738a1460c5c9a7eb57e87762a1183ec",

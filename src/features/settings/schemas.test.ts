@@ -4,7 +4,7 @@ import { changePasswordSchema, learningSettingsSchema, readNotificationPrefs } f
 
 describe("learningSettingsSchema", () => {
   it("accepts the supported languages and goals", () => {
-    expect(learningSettingsSchema.safeParse({ translationLanguage: "ro", dailyGoal: 20 }).success).toBe(true);
+    expect(learningSettingsSchema.safeParse({ translationLanguage: "ro", dailyGoal: 20, knownGoal: 10 }).success).toBe(true);
   });
 
   it.each([
@@ -14,6 +14,8 @@ describe("learningSettingsSchema", () => {
     { translationLanguage: "ru", dailyGoal: 7.5 },
     { translationLanguage: "ru", dailyGoal: "10" },
     { translationLanguage: "ru" },
+    { translationLanguage: "ru", dailyGoal: 10, knownGoal: 0 },
+    { translationLanguage: "ru", dailyGoal: 10, knownGoal: 101 },
   ])("rejects %j", (input) => {
     expect(learningSettingsSchema.safeParse(input).success).toBe(false);
   });

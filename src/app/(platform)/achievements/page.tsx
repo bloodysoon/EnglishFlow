@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { CalendarCheck, Check, HelpCircle, Lock, Swords, Tags, Trophy, Users, type LucideIcon } from "lucide-react";
 import { redirect } from "next/navigation";
 
+import { CelebrateOnce } from "@/components/achievements/celebrate-once";
+import { DetailDialog } from "@/components/achievements/detail-dialog";
 import { badgeIcons, trackIcons } from "@/components/achievements/icons";
 import { medalStyles } from "@/components/achievements/medals";
 import { leitnerBoxStyles } from "@/components/landing/leitner-box-styles";
@@ -42,7 +44,6 @@ const badgeValues: Partial<Record<BadgeId, Record<string, number>>> = {
   phoenix: { n: PHOENIX_FALLS },
 };
 
-const CATEGORY_ORDER = ["learning", "streaks", "practice", "topics", "duels", "friends", "special", "completionist"] as const;
 const categoryIcons: Record<string, LucideIcon> = { duels: Swords, friends: Users, topics: Tags };
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -82,7 +83,6 @@ export default async function AchievementsPage() {
       {a.newLabel}
     </span>
   );
-  const categories = CATEGORY_ORDER.filter((cat) => c.byCategory[cat]?.total);
 
   // The original units keep their translations; the newer ones use the catalog's own (English) text.
   const textOf = (u: CatalogUnit) => {
@@ -102,20 +102,26 @@ export default async function AchievementsPage() {
   const iconOfUnit = (u: CatalogUnit): LucideIcon =>
     (u.kind === "badge" && u.badge && badgeIcons[u.badge as BadgeId]) || categoryIcons[u.category] || Trophy;
 
+  const unlockedText = (s: UnitState) => `✓ ${s.unlockedAt ? fill(a.unlockedOn, { date: day.format(new Date(s.unlockedAt)) }) : a.unlockedLabel}`;
   const statusText = (s: UnitState) =>
     s.status === "unlocked"
-      ? `✓ ${s.unlockedAt ? fill(a.unlockedOn, { date: day.format(new Date(s.unlockedAt)) }) : a.unlockedLabel}`
+      ? unlockedText(s)
       : s.status === "secret"
         ? a.secret
-        : s.hold === "gated"
-          ? a.heldGated
-          : s.hold === "saving"
-            ? a.heldSaving
-            : s.unit.gated
-              ? a.needsCheck
-              : s.progress
-              ? fill(a.progress, { value: number(s.progress.value), target: number(s.progress.target) })
-              : a.locked;
+        : s.progress
+          ? fill(a.progress, { value: number(s.progress.value), target: number(s.progress.target) })
+          : a.locked;
+  // A card's press feedback (the card lifts on hover and presses in), off with reduced motion.
+  const pressable = "relative transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0.5 motion-reduce:transform-none motion-reduce:transition-none";
+  const progressRow = (label: string, p: { value: number; target: number }) => (
+    <div>
+      <div className="flex items-baseline justify-between text-xs font-black uppercase">
+        <span className="text-muted">{label}</span>
+        <span>{fill(a.progress, { value: number(p.value), target: number(p.target) })}</span>
+      </div>
+      <ProgressBar label={label} value={p.value} max={p.target} tone="bg-primary" className="mt-1.5 h-4 border-[3px]" />
+    </div>
+  );
 
 
   // A milestone track: all its levels in one card (the original milestone card).
@@ -124,6 +130,43 @@ export default async function AchievementsPage() {
     const tr = first.original && a.tracks[card.key as TrackId];
     return tr ? { name: tr.name, goal: tr.goal } : { name: first.name.split(" · ")[0], goal: first.description.split(":")[0] };
   };
+  // A track's details: every level with its target and date, and the progress to the next one.
+  function TrackDialog({ card }: { card: TrackCard }) {
+    const { name, goal } = trackText(card);
+    const next = card.next;
+    const total = card.levels.length;
+    return (
+      <DetailDialog label={fill(a.details, { name })} title={name} closeLabel={a.close}>
+          <p className="font-semibold text-muted">{goal}</p>
+          <p className="text-sm font-black uppercase">{fill(a.tierOf, { tier: card.reached, total })}</p>
+          {next && next.status === "locked" && next.progress && progressRow(a.upNext, next.progress)}
+          <ol className="space-y-2">
+            {card.levels.map((level, i) => (
+              <li key={level.unit.id} className="flex items-center gap-3" data-testid="detail-level">
+                <span className={`flex h-7 min-w-14 items-center justify-center border-[2px] px-1 text-[11px] font-black ${level.status === "unlocked" ? `border-line ${medalStyles[medalForTier(i + 1)!]}` : "border-dashed border-line/60 text-muted"}`}>
+                  {number(level.unit.threshold ?? 0)}
+                </span>
+                <span className="flex-1 text-sm font-bold">{fill(a.levelN, { n: i + 1 })}</span>
+                <span className={`text-xs font-black uppercase ${level.status === "unlocked" ? "" : "text-muted"}`}>{level.status === "unlocked" ? unlockedText(level) : a.locked}</span>
+              </li>
+            ))}
+          </ol>
+          {next && next.status === "locked" && next.unit.gated && <p className="text-xs font-semibold text-muted">{a.gateNote}</p>}
+      </DetailDialog>
+    );
+  }
+  // A badge's or topic's details (a secret that isn't unlocked says only that it's a secret).
+  function UnitDialog({ s, name, description, share }: { s: UnitState; name: string; description: string; share: number | null }) {
+    return (
+      <DetailDialog label={fill(a.details, { name })} title={name} closeLabel={a.close}>
+          <p className="font-semibold">{description}</p>
+          <p className="text-sm font-black uppercase">{s.status === "unlocked" ? unlockedText(s) : s.status === "secret" ? a.secret : a.locked}</p>
+          {s.status === "locked" && s.progress && progressRow(a.upNext, s.progress)}
+          {share !== null && <p className="text-xs font-black uppercase">{fill(a.rarity, { pct: percent(share) })}</p>}
+          {s.status === "locked" && s.unit.gated && <p className="text-xs font-semibold text-muted">{a.gateNote}</p>}
+      </DetailDialog>
+    );
+  }
   function TrackCardItem({ card }: { card: TrackCard }) {
     const Icon = trackIcons[card.key as TrackId] ?? categoryIcons[card.levels[0].unit.category] ?? Trophy;
     const { name, goal } = trackText(card);
@@ -132,7 +175,8 @@ export default async function AchievementsPage() {
     const medal = card.reached > 0 ? medalForTier(card.reached) : null;
     const total = card.levels.length;
     return (
-      <li className={`flex flex-col bg-raised p-5 ${card_}`} data-testid="achievement-card" data-kind="track" data-ids={card.levels.map((l) => l.unit.id).join(" ")} data-reached={card.reached}>
+      <li className={`flex flex-col bg-raised p-5 ${card_} ${pressable}`} data-testid="achievement-card" data-kind="track" data-ids={card.levels.map((l) => l.unit.id).join(" ")} data-reached={card.reached}>
+        <TrackDialog card={card} />
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-lg leading-tight font-black uppercase">
@@ -170,23 +214,13 @@ export default async function AchievementsPage() {
           <div className="flex items-baseline justify-between gap-2 text-xs font-black uppercase">
             <span>{fill(a.tierOf, { tier: card.reached, total })}</span>
             <span className="text-right text-muted">
-              {done
-                ? a.maxed
-                : next.hold === "gated"
-                  ? a.heldGated
-                  : next.hold === "saving"
-                    ? a.heldSaving
-                    : next.unit.gated
-                      ? a.needsCheck
-                      : next.progress
-                      ? fill(a.progress, { value: number(next.progress.value), target: number(next.progress.target) })
-                      : a.locked}
+              {done ? a.maxed : next.progress ? fill(a.progress, { value: number(next.progress.value), target: number(next.progress.target) }) : a.locked}
             </span>
           </div>
           <ProgressBar
             label={name}
-            value={done ? 1 : next.progress && next.hold === null ? next.progress.value : 0}
-            max={done ? 1 : next.progress && next.hold === null ? next.progress.target : 1}
+            value={done ? 1 : (next.progress?.value ?? 0)}
+            max={done ? 1 : (next.progress?.target ?? 1)}
             tone="bg-primary"
           />
         </div>
@@ -208,10 +242,11 @@ export default async function AchievementsPage() {
         data-status={s.status}
         className={
           unlocked
-            ? `flex gap-4 p-5 ${card_} ${leitnerBoxStyles[(index % 4) + 1]} ${index % 2 ? "rotate-[0.6deg]" : "-rotate-[0.6deg]"}`
-            : "flex gap-4 border-[3px] border-dashed border-line/60 bg-canvas p-5 text-muted"
+            ? `flex gap-4 p-5 ${card_} ${leitnerBoxStyles[(index % 4) + 1]} ${index % 2 ? "rotate-[0.6deg]" : "-rotate-[0.6deg]"} ${pressable}`
+            : `flex gap-4 border-[3px] border-dashed border-line/60 bg-canvas p-5 text-muted ${pressable}`
         }
       >
+        <UnitDialog s={s} name={name} description={description} share={share} />
         <span
           className={`stamp flex h-14 w-14 shrink-0 items-center justify-center border-[3px] ${
             unlocked ? "border-line bg-raised text-fg shadow-brutal-sm" : "border-dashed border-line/60"
@@ -230,7 +265,7 @@ export default async function AchievementsPage() {
             <span>{statusText(s)}</span>
             {share !== null && <span>{fill(a.rarity, { pct: percent(share) })}</span>}
           </span>
-          {s.status === "locked" && s.progress && s.hold === null && (
+          {s.status === "locked" && s.progress && (
             <ProgressBar label={name} value={s.progress.value} max={s.progress.target} tone="bg-primary" />
           )}
         </span>
@@ -248,112 +283,149 @@ export default async function AchievementsPage() {
         <p className="max-w-xl font-semibold text-muted">{a.lead}</p>
       </header>
 
-      {/* The one summary: unlocked of all 200, and by category */}
-      <section aria-labelledby="overall-heading" className={`rise bg-chip p-6 text-on-box sm:p-8 ${card}`} style={riseStyle(1)} data-testid="achievements-summary">
-        <h2 id="overall-heading" className="text-xs font-black tracking-wide uppercase">
-          {a.overall}
-        </h2>
-        <p className="font-display mt-3 text-4xl font-black tracking-tight sm:text-5xl" data-testid="achievements-count">
-          {ledgerAvailable ? c.counts.unlocked : "—"} <span className="text-[0.6em]">/ {c.counts.total}</span>
+      {!ledgerAvailable && (
+        <p role="status" className="text-sm font-bold" data-testid="achievements-record-unavailable">
+          {a.recordUnavailable}
         </p>
-        <p className="mt-1 text-sm font-bold">{fill(a.unlocked, { n: c.counts.unlocked, total: c.counts.total })}</p>
-        <ProgressBar label={a.overall} value={c.counts.unlocked} max={c.counts.total} tone="bg-primary" />
-        {!ledgerAvailable && (
-          <p role="status" className="mt-3 text-sm font-bold">
-            {a.recordUnavailable}
-          </p>
-        )}
-        <h3 className="mt-6 text-xs font-black tracking-wide uppercase">{a.byCategory}</h3>
-        <ul className="mt-2 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-          {categories.map((cat) => (
-            <li key={cat} data-testid={`category-${cat}`}>
-              <a href={`#cat-${cat}`} className="flex items-baseline justify-between gap-2 text-sm font-black uppercase hover:underline">
-                <span>{a.categories[cat]}</span>
-                <span>
-                  {c.byCategory[cat].unlocked}/{c.byCategory[cat].total}
-                </span>
-              </a>
-              <ProgressBar label={a.categories[cat]} value={c.byCategory[cat].unlocked} max={c.byCategory[cat].total} tone="bg-primary" />
-            </li>
-          ))}
-        </ul>
-      </section>
+      )}
 
-      {/* Up next: locked, closest to done */}
-      <section aria-labelledby="up-next-heading" className={`rise bg-raised p-5 sm:p-6 ${card}`} style={riseStyle(2)}>
-        <h2 id="up-next-heading" className="text-xl font-black uppercase">
-          {a.upNext}
-        </h2>
-        {c.upNext.length === 0 ? (
-          <p className="mt-2 text-sm font-semibold text-muted">{a.upNextNone}</p>
-        ) : (
-          <ul className="mt-3 space-y-4">
-            {c.upNext.map((s) => (
-              <li key={s.unit.id}>
-                <p className="text-sm font-black uppercase">{textOf(s.unit).name}</p>
-                <p className="text-xs font-semibold text-muted">{statusText(s)}</p>
-                <ProgressBar label={textOf(s.unit).name} value={s.progress!.value} max={s.progress!.target} tone="bg-primary" />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {/* Up next and the month's challenge: side by side where there's room */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section aria-labelledby="up-next-heading" className={`rise bg-raised p-5 ${card}`} style={riseStyle(1)} data-testid="up-next">
+          <h2 id="up-next-heading" className="text-xs font-black tracking-wide text-muted uppercase">
+            {a.upNext}
+          </h2>
+          {c.upNext.length === 0 ? (
+            <p className="mt-2 text-sm font-semibold text-muted">{a.upNextNone}</p>
+          ) : (
+            <ul className="mt-3 space-y-3">
+              {c.upNext.map((s) => {
+                const Icon = (s.unit.kind === "tier" && trackIcons[s.unit.track as TrackId]) || iconOfUnit(s.unit);
+                const { name } = textOf(s.unit);
+                const [title, level] = name.split(" · ");
+                return (
+                  <li key={s.unit.id} data-testid="up-next-row">
+                    <div className="flex items-baseline gap-2">
+                      <Icon className="h-4 w-4 shrink-0 self-center" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 text-sm leading-tight font-black uppercase">
+                        {title}
+                        {level && <span className="ml-1.5 text-[11px] font-bold whitespace-nowrap text-muted">{level}</span>}
+                      </span>
+                      <span className="shrink-0 text-xs font-bold whitespace-nowrap text-muted">
+                        {number(s.progress!.value)} / {number(s.progress!.target)}
+                      </span>
+                    </div>
+                    <ProgressBar label={name} value={s.progress!.value} max={s.progress!.target} tone="bg-primary" className="mt-1.5 h-3 border-[2px]" />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
 
-      {/* Monthly challenge */}
-      <section aria-labelledby="challenge-heading" className="rise" style={riseStyle(3)}>
-        <h2 id="challenge-heading" className="text-xl font-black uppercase">
-          {a.challengeTitle}
-        </h2>
-        <p className="mb-4 text-sm font-semibold text-muted">{a.challengeLead}</p>
-        <div className={`flex flex-col gap-4 p-5 sm:p-6 ${card} ${current.done ? "bg-chip text-on-box" : "bg-raised"}`}>
-          <div className="flex items-start gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center border-[3px] border-line bg-box-2 text-on-box">
+        <section aria-labelledby="challenge-heading" className={`rise flex flex-col justify-between gap-4 bg-box-2 p-5 text-on-box ${card}`} style={riseStyle(2)} data-testid="monthly-challenge">
+          <div className="flex items-center gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center border-[3px] border-line bg-raised text-fg shadow-brutal-sm">
               <CalendarCheck className="h-6 w-6" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
+              <h2 id="challenge-heading" className="text-xs font-black tracking-wide uppercase">
+                {a.challengeTitle}
+              </h2>
               <p className="text-lg leading-tight font-black uppercase">
                 {fill(a.challenges[current.kind], { target: number(current.target), month: monthName(current.month) })}
               </p>
-              <p className="mt-1 text-sm font-bold">
-                {current.done
-                  ? a.challengeDone
-                  : `${fill(a.progress, { value: number(current.value), target: number(current.target) })} · ${fill(
-                      a.challengeLeft,
-                      { n: number(current.target - current.value) },
-                    )}`}
-              </p>
             </div>
           </div>
-          <ProgressBar
-            label={a.challengeTitle}
-            value={Math.min(current.value, current.target)}
-            max={current.target}
-            tone={current.done ? "bg-box-3" : "bg-primary"}
-          />
+          <div>
+            <ProgressBar
+              label={a.challengeTitle}
+              value={Math.min(current.value, current.target)}
+              max={current.target}
+              tone={current.done ? "bg-box-3" : "bg-primary"}
+              className="h-4 border-[3px]"
+            />
+            <p className="mt-1.5 flex justify-between text-xs font-black uppercase">
+              <span>{fill(a.progress, { value: number(current.value), target: number(current.target) })}</span>
+              <span>{current.done ? a.challengeDone : fill(a.challengeLeft, { n: number(current.target - current.value) })}</span>
+            </p>
+          </div>
           {challenges.past.length > 0 && (
-            <div>
-              <h3 className="text-xs font-black tracking-wide uppercase">{a.pastChallenges}</h3>
-              <ul className="mt-2 flex flex-wrap gap-2">
-                {challenges.past.map((c) => (
-                  <li
-                    key={c.month}
-                    title={fill(a.challenges[c.kind], { target: number(c.target), month: monthName(c.month) })}
-                    className={`inline-flex items-center gap-1 border-[2px] px-2 py-1 text-xs font-black uppercase ${
-                      c.done ? "stamp border-line bg-medal-gold text-on-box" : "border-dashed border-line/60 text-muted"
-                    }`}
-                  >
-                    {c.done && <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />}
-                    {new Intl.DateTimeFormat(dateLocale(locale), { month: "short", year: "numeric", timeZone: "UTC" }).format(
-                      new Date(`${c.month}-01T00:00:00Z`),
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <ul className="flex flex-wrap gap-2" aria-label={a.pastChallenges}>
+              {challenges.past.map((c) => (
+                <li
+                  key={c.month}
+                  title={fill(a.challenges[c.kind], { target: number(c.target), month: monthName(c.month) })}
+                  className={`inline-flex items-center gap-1 border-[2px] border-line px-2 py-1 text-xs font-black uppercase ${c.done ? "stamp bg-medal-gold" : "border-dashed"}`}
+                >
+                  {c.done && <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />}
+                  {new Intl.DateTimeFormat(dateLocale(locale), { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${c.month}-01T00:00:00Z`))}
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
-      </section>
+        </section>
+      </div>
 
+      {/* Recently unlocked: the permanent record's latest (dated rows only), the newest featured */}
+      <section aria-labelledby="recent-heading" className="rise" style={riseStyle(3)} data-testid="recently-unlocked">
+        <h2 id="recent-heading" className="mb-4 text-xl font-black uppercase">
+          {a.recent}
+        </h2>
+        {c.recent.length === 0 ? (
+          <p className={`bg-raised p-5 text-sm font-semibold text-muted ${card}`}>{a.recentNone}</p>
+        ) : (
+          <ul className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+            {c.recent.map((s, i) => {
+              const featured = i === 0;
+              const { name, description } = textOf(s.unit);
+              const Icon = (s.unit.kind === "tier" && trackIcons[s.unit.track as TrackId]) || (s.unit.kind === "topic" ? Tags : iconOfUnit(s.unit));
+              const tone =
+                s.unit.secret ? "bg-medal-gold text-on-box" : s.unit.kind === "tier" ? medalStyles[medalForTier(s.unit.tier!)!] : s.unit.kind === "topic" ? leitnerBoxStyles[3] : leitnerBoxStyles[(i % 4) + 1];
+              const track = s.unit.kind === "tier" ? cards.find((k): k is TrackCard => k.kind === "track" && k.key === s.unit.track) : undefined;
+              const dialog = track ? <TrackDialog card={track} /> : <UnitDialog s={s} name={name} description={description} share={null} />;
+              const date = s.unlockedAt ? day.format(new Date(s.unlockedAt)) : "";
+              // "Streak · Level 2 of 7": the name, with the level as a small muted tag (no awkward wrapping).
+              const [title, level] = name.split(" · ");
+              const levelTag = level && <span className="ml-2 align-middle text-[11px] font-bold whitespace-nowrap opacity-70">{level}</span>;
+              return featured ? (
+                <li key={s.unit.id} className={`${pressable} lg:row-span-3`} data-testid="recent-card" data-id={s.unit.id} data-featured>
+                  {dialog}
+                  <CelebrateOnce id={s.unit.id} fresh={isNewUnlock(s, now)}>
+                    <div className={`flex h-full items-center gap-5 p-6 ${card_} ${tone}`}>
+                      <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[3px] border-line bg-raised text-fg shadow-brutal-sm">
+                        <Icon className="h-9 w-9" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-2xl leading-tight font-black uppercase">
+                          {title}
+                          {levelTag}
+                          {isNewUnlock(s, now) && newChip}
+                        </span>
+                        <span className="mt-1 block text-sm font-semibold">{description}</span>
+                        <span className="mt-3 block text-[11px] font-black tracking-wider uppercase">✓ {fill(a.unlockedOn, { date })}</span>
+                      </span>
+                    </div>
+                  </CelebrateOnce>
+                </li>
+              ) : (
+                <li key={s.unit.id} className={`flex items-center gap-3 bg-raised p-3 ${card_} ${pressable}`} data-testid="recent-card" data-id={s.unit.id}>
+                  {dialog}
+                  <span className={`flex h-11 w-11 shrink-0 items-center justify-center border-[3px] border-line ${tone}`}>
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm leading-tight font-black uppercase">
+                    {title}
+                    {levelTag}
+                    {isNewUnlock(s, now) && newChip}
+                  </span>
+                  <span className="shrink-0 text-xs font-bold whitespace-nowrap text-muted">{date}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       {/* Every achievement, grouped as on the original page: badges, milestones, topics */}
       {(
