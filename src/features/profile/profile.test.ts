@@ -45,8 +45,8 @@ describe("usernameSchema", () => {
 describe("publicStats", () => {
   it("keeps only level, streak, earned badges, topics, pins and reached milestones", () => {
     const result = achievements({ ...empty, reviews: 10, longestStreak: 3, topicMastered: { travel: 20 } });
-    // An unearned pin (flawless) is dropped.
-    const stats = publicStats(result, 2, 3, "2026-11-19", ["flawless", "firstStep"]);
+    // An unearned pin (sharpshooter) is dropped.
+    const stats = publicStats(result, 2, 3, "2026-11-19", ["sharpshooter", "firstStep"]);
     expect(stats).toEqual({
       title: "starter",
       frame: null,
@@ -54,7 +54,7 @@ describe("publicStats", () => {
       streak: 3,
       streakDay: "2026-11-19",
       badges: ["firstStep"],
-      tracks: { streak: 1, reviews: 1 },
+      tracks: { streak: 1, reviews: 1, specialist: 1 },
       topics: ["travel"],
       showcase: ["firstStep"],
     });

@@ -7,6 +7,7 @@ import {
   hasComeback,
   hasFullWeekend,
   trackProgress,
+  trackValues,
   type AchievementInput,
 } from "./achievements";
 
@@ -51,7 +52,7 @@ describe("trackProgress", () => {
 
   it("counts a target as reached when equal, and caps at the last", () => {
     expect(trackProgress("level", 5).tier).toBe(1);
-    expect(trackProgress("level", 999)).toMatchObject({ tier: 4, next: null, toNext: 1 });
+    expect(trackProgress("level", 999)).toMatchObject({ tier: 7, next: null, toNext: 1 });
   });
 });
 
@@ -91,14 +92,11 @@ describe("badges", () => {
       firstStep: true,
       comeback: false,
       weekendWarrior: true,
-      flawless: true,
       sharpshooter: true,
       allLevels: true,
       advanced: true,
       fullHouse: true,
-      leechSlayer: true,
       perfectWeek: false,
-      firstSentence: true,
       tenseMaster: true,
       nightOwl: false,
       earlyBird: false,
@@ -125,8 +123,8 @@ describe("badges", () => {
     expect(badges({ ...empty, wordTenses: 11, tensesUsed: 12 }).tenseMaster).toBe(false);
   });
 
-  it("does not count a day with mistakes as flawless", () => {
-    expect(badges({ ...empty, days: [day("2026-01-01", 30, 1)] }).flawless).toBe(false);
+  it("a flawless day counts only days without mistakes", () => {
+    expect(trackValues({ ...empty, days: [day("2026-01-01", 30, 1), day("2026-01-02", 12)] }).flawlessDay).toBe(12);
   });
 });
 
@@ -136,8 +134,8 @@ describe("achievements", () => {
     // streak: 3 and 7; reviews: 10; badge firstStep.
     expect(result.unlocked).toBe(4);
     expect(achievements({ ...empty, sentences: 10, cleanSentences: 10, tensesUsed: 3 }).unlocked).toBe(
-      // sentences 10, clean 10, tenses 3, badge firstSentence.
-      4,
+      // sentences 1 + 10, clean 5 + 10, tenses 2 + 3.
+      6,
     );
     expect(result.total).toBeGreaterThan(result.unlocked);
     // A topic badge needs TOPIC_MASTERY words of that topic in box 5.

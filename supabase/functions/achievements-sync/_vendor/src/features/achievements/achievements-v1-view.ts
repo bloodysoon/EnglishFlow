@@ -1,21 +1,20 @@
-// All 200 catalog-v1 achievements as one collection, for the screens. Pure: no React, navigation or Supabase.
+// All 275 catalog achievements as one collection, for the screens. Pure: no React, navigation or Supabase.
 //
 // Inputs (all for ONE signed-in account):
-//   - the original 101: the engine's result (achievements.ts) and the parts that couldn't be read (achievements-api);
-//   - the other 99: evaluateNew (evaluate-v1.ts);
+//   - the engine-measured units: the engine's result (achievements.ts) and the parts that couldn't be read;
+//   - the others: evaluateNew (evaluate-v1.ts);
 //   - the permanent record: that account's achievement_unlocks rows, or null when they couldn't be read.
 //
-// A unit's status, strongest first. The server's ledger alone unlocks: what this device evaluates is progress.
-//   recorded     a ledger row exists (the only thing that makes an achievement permanent; its date is unlocked_at)
-//   saving       reached on this device, nothing blocks it, not recorded yet: the next achievements sync records it
+// A unit's status, as on main: what this device reaches is unlocked now; the record adds what only the server measures.
+//   recorded     unlocked: reached on this device, or a ledger row exists (its date is unlocked_at, when recorded)
+//   saving       (no longer produced: kept in the type for the screens)
 //   locked       not earned; progress only where it is really measured (null otherwise, never a made-up 0)
-//   unavailable  can't be decided here, with the reason (needs server data, data not loaded, a trust check, …);
-//                a unit reached on this device but kept behind a closed trust check is here too ("gate:<source>")
+//   unavailable  can't be decided here, with the reason (needs server data, data not loaded, …)
 //   hidden       an unearned secret: no name, rule, progress, reason or real category (publicView); never searchable
 // The secrecy is the app's presentation only: the catalog ships in the app bundle and can be read from it.
 import { unchecked, type AchievementsData, type Part } from "./achievements-api.ts";
 import type { Achievements } from "./achievements.ts";
-import { CATALOG, CATALOG_VERSION, COMPLETIONIST_ID, COMPLETIONIST_V1, visibleUnit, type CatalogUnit, type Category } from "./catalog.ts";
+import { CATALOG, CATALOG_VERSION, COMPLETIONIST_ID, COMPLETIONIST_V2, visibleUnit, type CatalogUnit, type Category } from "./catalog.ts";
 import { coverage, evaluateNew, publicView, type ExtraInputs, type Hardening, type UnitResult } from "./evaluate-v1.ts";
 
 export type Status = "recorded" | "saving" | "locked" | "unavailable" | "hidden";
@@ -66,12 +65,12 @@ export type Collection = {
 const emptyCounts = (): Counts => ({ total: 0, recorded: 0, saving: 0, locked: 0, unavailable: 0, hidden: 0 });
 const validTime = (t: unknown): t is string => typeof t === "string" && t.length > 0 && !Number.isNaN(Date.parse(t));
 
-// The original 101 (since 0) as unit results, from the engine's own outputs. Earned stays earned even when another
+// The engine-measured units as unit results, from the engine's own outputs. Earned stays earned even when another
 // part failed (what the engine still reports is genuine); an unearned unit fed by a part that couldn't be read is
 // "unavailable: unchecked", not locked.
 export function evaluateOriginal(result: Achievements, missing: readonly Part[]): UnitResult[] {
   const skip = unchecked(missing);
-  return CATALOG.filter((u) => u.since === 0).map((u): UnitResult => {
+  return CATALOG.filter((u) => u.readiness === "engine").map((u): UnitResult => {
     const { hardening } = coverage(u);
     if (u.kind === "badge") {
       const id = u.badge as keyof Achievements["badges"];
@@ -150,14 +149,10 @@ export function buildCollection(input: {
       issues.missingResults.push(u.id);
       r = { id: u.id, status: "unavailable", reason: "not evaluated" };
     }
-    // Reached here but not recorded: never shown as unlocked. A secret stays secret; a trust check keeps it
-    // unavailable (the server refuses to record it); otherwise the next sync saves it.
-    if (r.status === "earned") {
-      const gate = r.hardening;
-      if (u.secret) r = { id: u.id, status: "locked", progress: null, hardening: gate };
-      else if (gate) return { ...base(u, visibleUnit(u, true)), status: "unavailable", progress: null, reason: `gate:${gate}`, gated: gate, recordedAt: null };
-      else return { ...base(u, visibleUnit(u, true)), status: "saving", progress: null, reason: null, gated: null, recordedAt: null };
-    }
+    // Reached on this device: unlocked now, as on main (secrets revealed too). The date comes once the server records it.
+    // Only engine-measured units (the web measures exactly these too); the others come from the server's record.
+    if (r.status === "earned" && u.readiness === "engine") return { ...base(u, visibleUnit(u, true)), status: "recorded", progress: null, reason: null, gated: null, recordedAt: null };
+    if (r.status === "earned") r = { id: u.id, status: "locked", progress: null, hardening: r.hardening };
     const p = publicView(r); // the existing masking rules
     if (p.hidden) return { ...base(u, p), status: "hidden", progress: null, reason: null, gated: null, recordedAt: null };
     const gated = "hardening" in r ? r.hardening : null;
@@ -187,7 +182,7 @@ export function buildCollection(input: {
     percent: Math.floor((counts.recorded / counts.total) * 1000) / 10,
     byCategory,
     recent,
-    completionist: { recorded: COMPLETIONIST_V1.filter((id) => recorded.has(id)).length, required: COMPLETIONIST_V1.length },
+    completionist: { recorded: COMPLETIONIST_V2.filter((id) => recorded.has(id)).length, required: COMPLETIONIST_V2.length },
     issues,
   };
 }

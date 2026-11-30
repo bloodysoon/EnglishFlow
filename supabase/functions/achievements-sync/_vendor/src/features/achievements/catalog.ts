@@ -19,7 +19,6 @@ import {
   BADGE_NAMES,
   CLEAN_SWEEP,
   COMEBACK_GAP,
-  FLAWLESS_MIN,
   PERFECT_WEEK,
   PHOENIX_FALLS,
   SECRET_BADGES,
@@ -37,7 +36,7 @@ import {
   type TrackId,
 } from "./achievements.ts";
 
-export const CATALOG_VERSION = 1;
+export const CATALOG_VERSION = 2;
 
 export type Category = "learning" | "streaks" | "practice" | "topics" | "duels" | "friends" | "special" | "completionist";
 
@@ -100,14 +99,11 @@ const ORIGINAL_BADGE_META: Record<BadgeId, { category: Category; data: DataSourc
   firstStep: { category: "learning", data: ["my_statistics"], threshold: 1 },
   comeback: { category: "streaks", data: ["my_statistics"], threshold: COMEBACK_GAP },
   weekendWarrior: { category: "streaks", data: ["my_statistics"], threshold: null },
-  flawless: { category: "practice", data: ["my_statistics"], threshold: FLAWLESS_MIN },
   sharpshooter: { category: "practice", data: ["my_statistics"], threshold: SHARPSHOOTER.minReviews },
   allLevels: { category: "learning", data: ["my_statistics"], threshold: 6 },
   advanced: { category: "learning", data: ["my_statistics"], threshold: ADVANCED_MIN },
   fullHouse: { category: "learning", data: ["my_learning_summary"], threshold: 5 },
-  leechSlayer: { category: "practice", data: ["my_hard_words"], threshold: null },
   perfectWeek: { category: "streaks", data: ["my_statistics"], threshold: PERFECT_WEEK },
-  firstSentence: { category: "practice", data: ["practice_sentences"], threshold: 1 },
   tenseMaster: { category: "practice", data: ["practice_sentences"], threshold: TENSE_COUNT },
   nightOwl: { category: "special", data: ["my_achievement_extras"], threshold: 1 },
   earlyBird: { category: "special", data: ["my_achievement_extras"], threshold: 1 },
@@ -129,9 +125,21 @@ const ORIGINAL_TRACK_META: Record<TrackId, { category: Category; data: DataSourc
   sentences: { category: "practice", data: ["practice_sentences"] },
   cleanSentences: { category: "practice", data: ["practice_sentences"] },
   tensesUsed: { category: "practice", data: ["practice_sentences"] },
+  flawlessDay: { category: "practice", data: ["my_statistics"] },
+  cleanRun: { category: "practice", data: ["my_achievement_extras"] },
+  tamer: { category: "practice", data: ["my_hard_words"] },
+  specialist: { category: "learning", data: ["my_achievement_extras"] },
 };
 
 const engine = { readiness: "engine" as const, needs: [] as BackendNeed[], since: 0 };
+
+// How many levels each track had in catalog v1: those ids keep their version; levels added in v2 (and new tracks)
+// are version 2. Never change: the database records the version that introduced each id.
+const V1_TIERS: Record<string, number> = {
+  streak: 7, reviews: 6, mastered: 6, words: 5, known: 4, xp: 5, level: 4, perfectDays: 5, bestDay: 4, activeDays: 4, sentences: 5,
+  cleanSentences: 4, tensesUsed: 4, duelsPlayed: 6, duelWins: 7, duelWinStreak: 3, duelOpponents: 3, duelCorrect: 3, friends: 5, ownWords: 3,
+  newWordDays: 4,
+};
 
 const tiersOf = (track: string, label: { name: string; goal: string }, targets: readonly number[], rest: Omit<Base, "id" | "name" | "description">): TierUnit[] =>
   targets.map((threshold, i) => ({
@@ -160,7 +168,9 @@ const ORIGINAL: CatalogUnit[] = [
       ...engine,
     }),
   ),
-  ...TRACK_IDS.flatMap((id) => tiersOf(id, TRACK_LABELS[id], TRACKS[id], { secret: false, ...ORIGINAL_TRACK_META[id], ...engine })),
+  ...TRACK_IDS.flatMap((id) =>
+    tiersOf(id, TRACK_LABELS[id], TRACKS[id], { secret: false, ...ORIGINAL_TRACK_META[id], ...engine }).map((u) => ({ ...u, since: u.tier <= (V1_TIERS[id] ?? 0) ? 0 : 2 })),
+  ),
   ...TOPICS.map(
     (topic): TopicUnit => ({
       kind: "topic",
@@ -193,18 +203,25 @@ const DUEL_DATA: DataSource[] = ["duels"];
 const ANSWER_DATA: DataSource[] = ["duels", "duel_answers"];
 
 export const NEW_TRACKS = {
-  duelsPlayed: { name: "Duelist", goal: "Duels finished", targets: [1, 10, 25, 50, 100, 250], category: "duels", data: DUEL_DATA, ...DUEL_SERVER },
+  duelsPlayed: { name: "Duelist", goal: "Duels finished", targets: [1, 10, 25, 50, 100, 250, 500], category: "duels", data: DUEL_DATA, ...DUEL_SERVER },
   duelWins: { name: "Victor", goal: "Duels won", targets: [1, 5, 10, 25, 50, 100, 250], category: "duels", data: DUEL_DATA, ...DUEL_SERVER },
-  duelWinStreak: { name: "On a roll", goal: "Duels won in a row", targets: [3, 5, 10], category: "duels", data: DUEL_DATA, ...DUEL_SERVER },
-  duelOpponents: { name: "Worthy rivals", goal: "Different friends duelled", targets: [3, 5, 10], category: "duels", data: DUEL_DATA, ...DUEL_SERVER },
-  duelCorrect: { name: "Quick study", goal: "Correct duel answers", targets: [50, 250, 1000], category: "duels", data: ANSWER_DATA, ...DUEL_SERVER },
-  friends: { name: "Circle", goal: "Friends made", targets: [1, 3, 5, 10, 20], category: "friends", data: ["friend_events"], readiness: "reads", needs: [] },
-  ownWords: { name: "Word maker", goal: "Your own words added", targets: [1, 10, 50], category: "learning", data: ["my_learning_summary"], readiness: "reads", needs: [] },
-  newWordDays: { name: "Discoverer", goal: `Days with ${FREE_PLAN.newWordsPerDay}+ new words`, targets: [1, 7, 30, 100], category: "learning", data: ["my_learning_summary"], readiness: "reads", needs: [] },
+  duelWinStreak: { name: "On a roll", goal: "Duels won in a row", targets: [2, 3, 5, 7, 10, 15, 20], category: "duels", data: DUEL_DATA, ...DUEL_SERVER },
+  duelOpponents: { name: "Worthy rivals", goal: "Different friends duelled", targets: [1, 3, 5, 10, 15, 20, 30], category: "duels", data: DUEL_DATA, ...DUEL_SERVER },
+  duelCorrect: { name: "Quick study", goal: "Correct duel answers", targets: [10, 50, 100, 250, 500, 1000, 2500], category: "duels", data: ANSWER_DATA, ...DUEL_SERVER },
+  // v2: the former Regular rival badge (7 days) is a level.
+  duelDays: { name: "Duel days", goal: "Days with a finished duel", targets: [3, 7, 14, 30, 60, 100, 365], category: "duels", data: DUEL_DATA, ...DUEL_SERVER },
+  friends: { name: "Circle", goal: "Friends made", targets: [1, 3, 5, 10, 20, 35, 50], category: "friends", data: ["friend_events"], readiness: "reads", needs: [] },
+  // v2: the former Good company (30) and Old friends (365) badges are levels.
+  oldFriends: { name: "Old friends", goal: "Days of your longest friendship", targets: [7, 30, 60, 100, 180, 365, 730], category: "friends", data: ["friendships"], readiness: "reads", needs: [] },
+  ownWords: { name: "Word maker", goal: "Your own words added", targets: [1, 10, 25, 50, 100, 250, 500], category: "learning", data: ["my_learning_summary"], readiness: "reads", needs: [] },
+  newWordDays: { name: "Discoverer", goal: `Days with ${FREE_PLAN.newWordsPerDay}+ new words`, targets: [1, 7, 14, 30, 60, 100, 200], category: "learning", data: ["my_learning_summary"], readiness: "reads", needs: [] },
 } as const satisfies Record<string, { name: string; goal: string; targets: readonly number[]; category: Category; data: readonly DataSource[]; readiness: Readiness; needs: readonly BackendNeed[] }>;
 
 const NEW_TRACK_UNITS: TierUnit[] = Object.entries(NEW_TRACKS).flatMap(([id, t]) =>
-  tiersOf(id, t, t.targets, { category: t.category, secret: false, data: [...t.data], readiness: t.readiness, needs: [...t.needs], ...v1 }),
+  tiersOf(id, t, t.targets, { category: t.category, secret: false, data: [...t.data], readiness: t.readiness, needs: [...t.needs], ...v1 }).map((u) => ({
+    ...u,
+    since: u.tier <= (V1_TIERS[id] ?? 0) ? 1 : 2,
+  })),
 );
 
 const guardedDuel = (u: Omit<New, "category" | "data" | "readiness" | "needs"> & { data?: DataSource[] }) =>
@@ -229,7 +246,6 @@ const NEW_BADGES: BadgeUnit[] = [
   guardedDuel({ badge: "duelRevenge", name: "Revenge", description: "Beat a friend in the duel right after losing to them.", threshold: 1 }),
   guardedDuel({ badge: "duelGracious", name: "Game on", description: "Accept and finish 10 duels you were invited to.", threshold: 10 }),
   guardedDuel({ badge: "duelChallenger", name: "Challenger", description: "Finish 10 duels you started.", threshold: 10 }),
-  guardedDuel({ badge: "duelDaily", name: "Regular rival", description: "Finish duels on 7 different days.", threshold: 7 }),
   answerDuel({ badge: "duelSpeedster", name: "Quick draw", description: "Answer a duel round correctly with 6 or more seconds left.", threshold: 6 }),
   guardedDuel({ badge: "duelClutch", name: "Photo finish", description: "Win a duel by 10 points or fewer.", threshold: 10 }),
   guardedDuel({ badge: "duelDominant", name: "Dominant", description: "Win a duel by 100 points or more.", threshold: 100 }),
@@ -237,29 +253,19 @@ const NEW_BADGES: BadgeUnit[] = [
   // Friends (7 badges; 5 tiers above)
   badge({ badge: "friendInviter", name: "Inviter", description: "Have a friend request you sent accepted.", threshold: 1, category: "friends", data: ["friend_events"], readiness: "server", needs: ["friend-direction"] }),
   badge({ badge: "friendWelcome", name: "Open door", description: "Accept a friend request.", threshold: 1, category: "friends", data: ["friend_events"], readiness: "server", needs: ["friend-direction"] }),
-  reads("friends", ["friendships"], { badge: "friendMonth", name: "Good company", description: "Stay friends with someone for 30 days.", threshold: 30 }),
-  reads("friends", ["friendships"], { badge: "friendYear", name: "Old friends", description: "Stay friends with someone for 365 days.", threshold: 365 }),
   badge({ badge: "friendFirstDuel", name: "Ice breaker", description: "Finish a duel with a friend within 24 hours of becoming friends.", threshold: 24, category: "friends", data: ["friend_events", "duels"], ...DUEL_SERVER }),
   badge({ badge: "friendButterfly", name: "Social butterfly", description: "Finish duels with 5 different friends within 7 days.", threshold: 5, category: "friends", data: DUEL_DATA, ...DUEL_SERVER }),
   badge({ badge: "friendLoyal", name: "Loyal rival", description: "Finish duels with the same friend on 7 different days.", threshold: 7, category: "friends", data: DUEL_DATA, ...DUEL_SERVER }),
 
   // Learning (13 badges; 7 tiers above)
-  reads("learning", ["my_learning_summary"], { badge: "level75", name: "Mythic", description: "Reach learner level 75.", threshold: 75 }),
-  reads("learning", ["my_learning_summary"], { badge: "level100", name: "Legend", description: "Reach learner level 100.", threshold: 100 }),
   ...(["A1", "A2", "B1", "B2", "C1", "C2"] as const).map((level) =>
     reads("learning", ["my_words_by_level"], { badge: `master${level}`, name: `${level} master`, description: `Get 25 ${level} words into box 5.`, threshold: 25 }),
   ),
   reads("learning", ["my_words_by_type"], { badge: "allRounder", name: "All-rounder", description: "Master 10 nouns, 10 verbs, 10 adjectives and 10 adverbs.", threshold: 10 }),
   reads("learning", ["my_words_by_topic"], { badge: "topicExplorer", name: "Explorer of topics", description: "Learn words from 10 different topics.", threshold: 10 }),
   reads("learning", ["my_words_by_topic"], { badge: "topicAll", name: "Well-rounded", description: `Master at least one word in each of the ${TOPICS.length} topics.`, threshold: TOPICS.length }),
-  reads("learning", ["my_achievement_extras"], { badge: "topicBadges5", name: "Specialist", description: "Earn 5 topic badges.", threshold: 5 }),
-  reads("learning", ["my_achievement_extras"], { badge: "topicBadges11", name: "Expert", description: "Earn 11 topic badges.", threshold: 11 }),
 
   // Streaks & activity (10)
-  badge({ badge: "streak500", name: "Unstoppable", description: "Keep a 500-day streak.", threshold: 500, category: "streaks", data: ["my_statistics", "use_streak_freezes"], readiness: "reads", needs: ["profiles-hardening"] }),
-  badge({ badge: "streak730", name: "Two-year flame", description: "Keep a 730-day streak.", threshold: 730, category: "streaks", data: ["my_statistics", "use_streak_freezes"], readiness: "reads", needs: ["profiles-hardening"] }),
-  reads("streaks", ["my_statistics"], { badge: "activeDays500", name: "Devoted", description: "Practise on 500 days.", threshold: 500 }),
-  reads("streaks", ["my_statistics"], { badge: "activeDays1000", name: "Thousand days", description: "Practise on 1,000 days.", threshold: 1000 }),
   badge({ badge: "freezeSaved", name: "Safety net", description: "Have a streak freeze fill a missed day.", threshold: 1, category: "streaks", data: ["use_streak_freezes"], readiness: "reads", needs: ["profiles-hardening"] }),
   reads("streaks", ["my_statistics"], { badge: "freezeless30", name: "Iron will", description: "Keep a 30-day streak without a single frozen day.", threshold: 30 }),
   reads("streaks", ["my_statistics"], { badge: "fullMonth", name: "Full month", description: "Practise on every day of a calendar month (UTC).", threshold: null }),
@@ -274,10 +280,7 @@ const NEW_BADGES: BadgeUnit[] = [
   badge({ badge: "masteryNoForget", name: "Never forgotten", description: "Master a word without ever forgetting it.", threshold: 1, category: "practice", data: ["xp_events"], readiness: "server", needs: ["timing-rpc"] }),
   reads("practice", ["my_statistics"], { badge: "masteryPace", name: "Steady pace", description: "Average 40 days or less to mastery over 20 or more words.", threshold: 40 }),
   reads("practice", ["my_statistics"], { badge: "accuracy95", name: "Marksman", description: "Keep 95% accuracy over at least 1,000 reviews.", threshold: 1000 }),
-  reads("practice", ["my_achievement_extras"], { badge: "unbroken100", name: "Unbroken", description: "Remember 100 words in a row without forgetting one.", threshold: 100 }),
-  reads("practice", ["my_statistics"], { badge: "perfectDay50", name: "Perfect fifty", description: "Remember 50 or more words in one day without forgetting any.", threshold: 50 }),
   reads("practice", ["my_timeline"], { badge: "boxClimber", name: "Box climber", description: "Move 50 words up a box in one day.", threshold: 50 }),
-  reads("practice", ["my_hard_words"], { badge: "hardWordsTamed", name: "Tamer", description: "Get 10 of your 50 hardest words into box 5.", threshold: 10 }),
 
   // Special / secret (6)
   badge({ badge: "newYear", name: "First light", description: "Review a word on January 1.", threshold: 1, category: "special", secret: true, data: ["xp_events", "profiles"], readiness: "server", needs: ["tz-rpc"] }),
@@ -294,7 +297,7 @@ const COMPLETIONIST: BadgeUnit = badge({
   badge: "completionist",
   name: "The Completionist",
   description: "Earn every other achievement.",
-  threshold: 199,
+  threshold: 274,
   category: "completionist",
   secret: true,
   data: ["achievement_unlocks"],
@@ -305,6 +308,10 @@ const COMPLETIONIST: BadgeUnit = badge({
 
 // The order is the catalog's display order; it never depends on runtime state.
 export const CATALOG: readonly CatalogUnit[] = Object.freeze([...ORIGINAL, ...NEW_TRACK_UNITS, ...NEW_BADGES, COMPLETIONIST]);
+
+// The Completionist's prerequisites, version 2: every other unit of catalog v2 (274). The database stores this list
+// (achievement_completionist_v2, frozen); catalog.test.ts pins its size so a later change can't silently alter it.
+export const COMPLETIONIST_V2: readonly string[] = Object.freeze(CATALOG.filter((u) => u.id !== COMPLETIONIST_ID).map((u) => u.id));
 
 // ---------------------------------------------------------------------
 // The Completionist's prerequisites, version 1: written out, never derived,

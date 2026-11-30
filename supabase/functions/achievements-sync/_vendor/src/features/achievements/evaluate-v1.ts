@@ -170,8 +170,6 @@ function rules(input: AchievementInput, result: Achievements, gaps: ReadonlySet<
   const out: Record<string, Measure> = {};
 
   // Learning
-  out["badge:level75"] = measure(input.level, threshold("level75"));
-  out["badge:level100"] = measure(input.level, threshold("level100"));
   for (const lv of ["A1", "A2", "B1", "B2", "C1", "C2"])
     out[`badge:master${lv}`] = x.wordsByLevel ? measure(group(x.wordsByLevel, lv)?.mastered ?? 0, threshold(`master${lv}`)) : missing("my_words_by_level");
   NEW_TRACKS.ownWords.targets.forEach((t, i) => (out[`track:ownWords:${i + 1}`] = x.ownWords === null ? missing("own_words") : measure(x.ownWords, t)));
@@ -184,17 +182,10 @@ function rules(input: AchievementInput, result: Achievements, gaps: ReadonlySet<
   out["badge:topicAll"] = x.wordsByTopic
     ? measure(TOPICS.filter((t) => (group(x.wordsByTopic, t)?.mastered ?? 0) > 0).length, threshold("topicAll"))
     : missing("my_words_by_topic");
-  const topicsEarned = result.topics.filter((t) => t.earned).length;
-  out["badge:topicBadges5"] = measure(topicsEarned, threshold("topicBadges5"), !gaps.has("secrets"));
-  out["badge:topicBadges11"] = measure(topicsEarned, threshold("topicBadges11"), !gaps.has("secrets"));
   const goalDays = x.introducedPerDay ? Object.values(x.introducedPerDay).filter((n) => n >= 10).length : null;
   NEW_TRACKS.newWordDays.targets.forEach((t, i) => (out[`track:newWordDays:${i + 1}`] = goalDays === null ? missing("my_learning_summary") : measure(goalDays, t)));
 
   // Streaks & activity
-  out["badge:streak500"] = measure(input.longestStreak, threshold("streak500"), !gaps.has("streak"));
-  out["badge:streak730"] = measure(input.longestStreak, threshold("streak730"), !gaps.has("streak"));
-  out["badge:activeDays500"] = measure(input.activeDays, threshold("activeDays500"));
-  out["badge:activeDays1000"] = measure(input.activeDays, threshold("activeDays1000"));
   out["badge:freezeSaved"] = x.frozenDays === null ? missing("frozen_days") : measure(x.frozenDays.length, threshold("freezeSaved"));
   out["badge:freezeless30"] = measure(longestStreak(days(input))?.length ?? 0, threshold("freezeless30"));
   const month = bestMonthCoverage(days(input));
@@ -218,8 +209,6 @@ function rules(input: AchievementInput, result: Achievements, gaps: ReadonlySet<
       ? measure(x.mastery.count, 20)
       : measure(x.mastery.avgDays !== null && x.mastery.avgDays <= pace ? 1 : 0, 1);
   out["badge:accuracy95"] = measure(input.reviews >= threshold("accuracy95") && (input.accuracy ?? 0) >= 0.95 ? 1 : 0, 1);
-  out["badge:unbroken100"] = measure(input.longestCleanRun, threshold("unbroken100"), !gaps.has("secrets"));
-  out["badge:perfectDay50"] = measure(Math.max(0, ...input.days.filter((d) => d.forgot === 0).map((d) => d.remembered)), threshold("perfectDay50"));
   if (!x.promotions) out["badge:boxClimber"] = missing("my_timeline");
   else {
     const target = threshold("boxClimber");
@@ -228,12 +217,10 @@ function rules(input: AchievementInput, result: Achievements, gaps: ReadonlySet<
     // Certain promotions prove it; if even the upper bound falls short it's locked; in between, unknown.
     out["badge:boxClimber"] = sure >= target ? measure(sure, target) : possible < target ? measure(sure, target) : { unavailable: "ambiguous:box-5" };
   }
-  out["badge:hardWordsTamed"] = measure(input.hardWords.filter((w) => w.box === 5).length, threshold("hardWordsTamed"), !gaps.has("hardWords"));
 
   // Friends
   NEW_TRACKS.friends.targets.forEach((t, i) => (out[`track:friends:${i + 1}`] = x.friendsEver === null ? missing("friend_events") : measure(x.friendsEver, t)));
-  out["badge:friendMonth"] = x.friendDays === null ? missing("friends_list") : measure(Math.max(0, ...x.friendDays), threshold("friendMonth"));
-  out["badge:friendYear"] = x.friendDays === null ? missing("friends_list") : measure(Math.max(0, ...x.friendDays), threshold("friendYear"));
+  NEW_TRACKS.oldFriends.targets.forEach((t, i) => (out[`track:oldFriends:${i + 1}`] = x.friendDays === null ? missing("friends_list") : measure(Math.max(0, ...x.friendDays), t)));
   return out;
 }
 
@@ -244,10 +231,10 @@ const REASON: Record<Exclude<Source, "engine" | "client-reads">, string> = {
   ledger: "server:ledger",
 };
 
-// Every catalog-v1 unit added after the original 101, in catalog order.
+// Every unit the engine doesn't measure, in catalog order.
 export function evaluateNew(input: AchievementInput, result: Achievements, gaps: readonly Part[], extra: ExtraInputs): UnitResult[] {
   const measures = rules(input, result, new Set(gaps), extra);
-  return CATALOG.filter((u) => u.since === 1).map((u) => {
+  return CATALOG.filter((u) => u.readiness !== "engine").map((u) => {
     const { source, hardening } = coverage(u);
     if (source !== "client-reads") return { id: u.id, status: "unavailable", reason: REASON[source as keyof typeof REASON] };
     return decide(u.id, measures[u.id], hardening);

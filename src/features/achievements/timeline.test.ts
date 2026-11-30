@@ -44,8 +44,8 @@ describe("unlocksByDay", () => {
       day({ day: "2026-11-02", practice: { count: 6, clean: 5, words: [] } }),
     ]);
 
-    expect(result.get("2026-11-01")).toEqual([{ kind: "badge", id: "firstSentence" }]);
-    expect(result.get("2026-11-02")).toEqual([{ kind: "track", id: "sentences", target: 10 }]);
+    expect(result.get("2026-11-01")).toEqual([{ kind: "track", id: "sentences", target: 1 }]);
+    expect(result.get("2026-11-02")).toEqual([{ kind: "track", id: "sentences", target: 10 }, { kind: "track", id: "cleanSentences", target: 5 }]);
   });
 
   it("returns nothing for an empty history", () => {

@@ -58,9 +58,9 @@ export const deviceTimeZone = () => validTimeZone(Intl.DateTimeFormat().resolved
 
 // What each optional source feeds, so the screen can mark those items.
 const FEEDS: Record<Exclude<Part, "rarity">, { badges: BadgeId[]; tracks: TrackId[]; topics: boolean }> = {
-  secrets: { badges: ["nightOwl", "earlyBird", "cleanSweep", "phoenix"], tracks: [], topics: true },
-  hardWords: { badges: ["leechSlayer"], tracks: [], topics: false },
-  writing: { badges: ["firstSentence", "tenseMaster"], tracks: ["sentences", "cleanSentences", "tensesUsed"], topics: false },
+  secrets: { badges: ["nightOwl", "earlyBird", "cleanSweep", "phoenix"], tracks: ["cleanRun", "specialist"], topics: true },
+  hardWords: { badges: [], tracks: ["tamer"], topics: false },
+  writing: { badges: ["tenseMaster"], tracks: ["sentences", "cleanSentences", "tensesUsed"], topics: false },
   streak: { badges: [], tracks: ["streak"], topics: false },
 };
 export function unchecked(missing: readonly Part[]) {

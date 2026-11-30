@@ -29,7 +29,7 @@ export const isRecorded = (recorded: ReadonlySet<string>) => (u: Unlock) => reco
 // When each achievement was first unlocked: the days are replayed one by
 // one through the same rules as the achievements page.
 // shortcut: box history and tenses are not replayed, so fullHouse,
-// leechSlayer, tenseMaster and tensesUsed never get a date here, and "mastered" counts box-5 arrivals; store unlocks in a
+// tamer, cleanRun, specialist, tenseMaster and tensesUsed never get a date here, and "mastered" counts box-5 arrivals; store unlocks in a
 // table if exact dates for those are wanted.
 export function unlocksByDay(days: TimelineDay[]): Map<string, Unlock[]> {
   const activity: DayActivity[] = [];

@@ -24,21 +24,30 @@ export const TOPICS = [
 ] as const;
 export type Topic = (typeof TOPICS)[number];
 
-// Milestone tracks: each target reached is one level.
+// Milestone tracks (catalog v2): each target reached is one level, 7 levels each. A level already recorded on an
+// account keeps its target (reviews 10/100, words 10/50/100, known 10/50/100, xp 100/1k, level 5/10, bestDay 20,
+// activeDays 7); the rest are balanced. Former badges are levels now: Mythic/Legend (level 75/100), Unstoppable /
+// Two-year flame (streak 500/730), Devoted/Thousand days (active days 500/1000), First sentence (sentences 1),
+// Flawless/Perfect fifty (flawless day 20/50), Unbroken (clean run 100), Specialist/Expert (topic badges 5/11),
+// Word tamer/Tamer (hard words 1/10).
 export const TRACKS = {
-  streak: [3, 7, 14, 30, 60, 100, 365],
-  reviews: [10, 100, 500, 1_000, 5_000, 10_000],
-  mastered: [1, 10, 50, 100, 250, 500],
-  words: [10, 50, 100, 500, 1_000],
-  known: [10, 50, 100, 500],
-  xp: [100, 1_000, 5_000, 10_000, 50_000],
-  level: [5, 10, 20, 50],
-  perfectDays: [1, 5, 10, 30, 100],
-  bestDay: [20, 50, 100, 200],
-  activeDays: [7, 30, 100, 365],
-  sentences: [10, 50, 100, 500, 1_000],
-  cleanSentences: [10, 50, 100, 500],
-  tensesUsed: [3, 6, 9, TENSE_COUNT],
+  streak: [3, 7, 30, 100, 365, 500, 730],
+  reviews: [10, 100, 500, 1_000, 2_500, 5_000, 10_000],
+  mastered: [1, 10, 50, 100, 250, 500, 1_000],
+  words: [10, 50, 100, 250, 500, 1_000, 2_000],
+  known: [10, 50, 100, 250, 500, 1_000, 2_000],
+  xp: [100, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000],
+  level: [5, 10, 20, 35, 50, 75, 100],
+  perfectDays: [1, 5, 10, 30, 60, 100, 365],
+  bestDay: [20, 50, 100, 150, 200, 300, 500],
+  activeDays: [7, 30, 100, 365, 500, 730, 1_000],
+  sentences: [1, 10, 50, 100, 250, 500, 1_000],
+  cleanSentences: [5, 10, 25, 50, 100, 250, 500],
+  tensesUsed: [2, 3, 4, 6, 8, 10, TENSE_COUNT],
+  flawlessDay: [10, 20, 30, 50, 75, 100, 150],
+  cleanRun: [10, 50, 100, 200, 300, 500, 1_000],
+  tamer: [1, 3, 5, 10, 20, 30, 50],
+  specialist: [1, 3, 5, 8, 11, 16, 22],
 } as const satisfies Record<string, readonly number[]>;
 
 export type TrackId = keyof typeof TRACKS;
@@ -72,15 +81,14 @@ export function medalForTier(tier: number): Medal | null {
 }
 
 export const BADGE_IDS = [
-  "firstStep", "comeback", "weekendWarrior", "flawless", "sharpshooter", "allLevels", "advanced", "fullHouse",
-  "leechSlayer", "perfectWeek", "firstSentence", "tenseMaster",
+  "firstStep", "comeback", "weekendWarrior", "sharpshooter", "allLevels", "advanced", "fullHouse",
+  "perfectWeek", "tenseMaster",
   // Secret: hidden until earned.
   "nightOwl", "earlyBird", "cleanSweep", "phoenix",
 ] as const;
 export type BadgeId = (typeof BADGE_IDS)[number];
 export const SECRET_BADGES: ReadonlySet<BadgeId> = new Set(["nightOwl", "earlyBird", "cleanSweep", "phoenix"]);
 
-export const FLAWLESS_MIN = 20;
 export const SHARPSHOOTER = { accuracy: 0.9, minReviews: 100 };
 export const ADVANCED_MIN = 100;
 export const COMEBACK_GAP = 7;
@@ -95,14 +103,11 @@ export const BADGE_NAMES: Record<BadgeId, string> = {
   firstStep: "First step",
   comeback: "Comeback",
   weekendWarrior: "Weekend warrior",
-  flawless: "Flawless",
   sharpshooter: "Sharpshooter",
   allLevels: "Explorer",
   advanced: "Advanced",
   fullHouse: "Full house",
-  leechSlayer: "Word tamer",
   perfectWeek: "Perfect week",
-  firstSentence: "First sentence",
   tenseMaster: "Tense master",
   nightOwl: "Night owl",
   earlyBird: "Early bird",
@@ -113,14 +118,11 @@ export const BADGE_DESCRIPTIONS: Record<BadgeId, string> = {
   firstStep: "Do your first review.",
   comeback: `Return to learning after more than ${COMEBACK_GAP} days away.`,
   weekendWarrior: "Review on a Saturday and the Sunday right after.",
-  flawless: `Remember ${FLAWLESS_MIN}+ words in one day without forgetting any.`,
   sharpshooter: `Keep ${SHARPSHOOTER.accuracy * 100}% accuracy over at least ${SHARPSHOOTER.minReviews} reviews.`,
   allLevels: "Review words of every level, from A1 to C2.",
   advanced: `Do ${ADVANCED_MIN} reviews of C1 and C2 words.`,
   fullHouse: "Have words in all five boxes at the same time.",
-  leechSlayer: "Get one of your hardest words into box 5.",
   perfectWeek: `Have ${PERFECT_WEEK} perfect days in a row: no word forgotten.`,
-  firstSentence: "Write your first sentence with a word.",
   tenseMaster: `Use one word correctly in all ${TENSE_COUNT} tenses.`,
   nightOwl: "Review a word between midnight and 5 am.",
   earlyBird: "Review a word before 7 am.",
@@ -193,14 +195,11 @@ export function badges(input: AchievementInput): Record<BadgeId, boolean> {
     firstStep: input.reviews > 0,
     comeback: hasComeback(reviewDays),
     weekendWarrior: hasFullWeekend(reviewDays),
-    flawless: input.days.some((d) => d.forgot === 0 && d.remembered >= FLAWLESS_MIN),
     sharpshooter: input.reviews >= SHARPSHOOTER.minReviews && (input.accuracy ?? 0) >= SHARPSHOOTER.accuracy,
     allLevels: CEFR.every((level) => levels.has(level)),
     advanced: advancedReviews(input.levels) >= ADVANCED_MIN,
     fullHouse: [1, 2, 3, 4, 5].every((box) => (input.perBox[box] ?? 0) > 0),
-    leechSlayer: input.hardWords.some((w) => w.box === 5),
     perfectWeek: perfectRun(input.days) >= PERFECT_WEEK,
-    firstSentence: input.sentences > 0,
     tenseMaster: input.wordTenses >= TENSE_COUNT,
     nightOwl: input.nightReviews > 0,
     earlyBird: input.earlyReviews > 0,
@@ -215,15 +214,12 @@ export function badges(input: AchievementInput): Record<BadgeId, boolean> {
 // and for an unearned secret badge, which must not leak its rule.
 export function badgeProgress(input: AchievementInput, id: BadgeId, earned: boolean): { value: number; target: number } | null {
   if (!earned && SECRET_BADGES.has(id)) return null;
-  const flawlessBest = Math.max(0, ...input.days.filter((d) => d.forgot === 0).map((d) => d.remembered));
   const counts: Partial<Record<BadgeId, [number, number]>> = {
     firstStep: [input.reviews, 1],
-    flawless: [flawlessBest, FLAWLESS_MIN],
     allLevels: [CEFR.filter((l) => reviewedLevels(input.levels).has(l)).length, CEFR.length],
     advanced: [advancedReviews(input.levels), ADVANCED_MIN],
     fullHouse: [[1, 2, 3, 4, 5].filter((box) => (input.perBox[box] ?? 0) > 0).length, 5],
     perfectWeek: [perfectRun(input.days), PERFECT_WEEK],
-    firstSentence: [input.sentences, 1],
     tenseMaster: [input.wordTenses, TENSE_COUNT],
     nightOwl: [input.nightReviews, 1],
     earlyBird: [input.earlyReviews, 1],
@@ -242,8 +238,35 @@ export type Achievements = {
   total: number; // 63 milestone levels + 16 badges + 22 topics = 101
 };
 
+// What each track counts.
+export function trackValues(input: AchievementInput): Record<TrackId, number> {
+  return {
+    streak: input.longestStreak,
+    reviews: input.reviews,
+    mastered: input.mastered,
+    words: input.words,
+    known: input.known,
+    xp: input.xp,
+    level: input.level,
+    perfectDays: input.perfectDays,
+    bestDay: input.bestDay,
+    activeDays: input.activeDays,
+    sentences: input.sentences,
+    cleanSentences: input.cleanSentences,
+    tensesUsed: input.tensesUsed,
+    // The most words remembered on one day without forgetting any.
+    flawlessDay: Math.max(0, ...input.days.filter((d) => d.forgot === 0).map((d) => d.remembered)),
+    cleanRun: input.longestCleanRun,
+    // Of the learner's hardest words, how many are in box 5.
+    tamer: input.hardWords.filter((w) => w.box === 5).length,
+    // Topic badges earned.
+    specialist: TOPICS.filter((t) => (input.topicMastered[t] ?? 0) >= TOPIC_MASTERY).length,
+  };
+}
+
 export function achievements(input: AchievementInput): Achievements {
-  const tracks = TRACK_IDS.map((id) => trackProgress(id, input[id === "streak" ? "longestStreak" : id]));
+  const values = trackValues(input);
+  const tracks = TRACK_IDS.map((id) => trackProgress(id, values[id]));
   const earned = badges(input);
   const topics = TOPICS.map((id) => {
     const mastered = input.topicMastered[id] ?? 0;
@@ -426,6 +449,10 @@ export const TRACK_LABELS: Record<TrackId, { name: string; goal: string }> = {
   sentences: { name: "Writer", goal: "Sentences written" },
   cleanSentences: { name: "Clean copy", goal: "Sentences without mistakes" },
   tensesUsed: { name: "Time traveller", goal: "Tenses used correctly" },
+  flawlessDay: { name: "Flawless day", goal: "Words remembered in one day without forgetting any" },
+  cleanRun: { name: "Clean run", goal: "Words remembered in a row without forgetting one" },
+  tamer: { name: "Tamer", goal: "Of your hardest words, in box 5" },
+  specialist: { name: "Specialist", goal: "Topic badges earned" },
 };
 
 export const TOPIC_NAMES: Record<Topic, string> = {

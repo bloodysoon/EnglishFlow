@@ -52,12 +52,13 @@ export type DuelStats = {
 type Stat = Exclude<keyof DuelStats, "version">;
 
 // Track → the statistic its tiers compare against.
-const TRACK_STAT: Record<"duelsPlayed" | "duelWins" | "duelWinStreak" | "duelOpponents" | "duelCorrect", Stat> = {
+const TRACK_STAT: Record<"duelsPlayed" | "duelWins" | "duelWinStreak" | "duelOpponents" | "duelCorrect" | "duelDays", Stat> = {
   duelsPlayed: "played",
   duelWins: "wins",
   duelWinStreak: "best_win_streak",
   duelOpponents: "distinct_opponents",
   duelCorrect: "correct_answers",
+  duelDays: "duel_days",
 };
 
 // Badge → statistic, and whether the catalog threshold is the minimum count
@@ -77,7 +78,6 @@ const BADGE_STAT: Record<string, { stat: Stat; min: "count" | "once" }> = {
   duelRevenge: { stat: "revenge_wins", min: "once" },
   duelGracious: { stat: "as_opponent", min: "count" },
   duelChallenger: { stat: "as_challenger", min: "count" },
-  duelDaily: { stat: "duel_days", min: "count" },
   duelSpeedster: { stat: "fast_correct", min: "once" },
   duelClutch: { stat: "clutch_wins", min: "once" },
   duelDominant: { stat: "dominant_wins", min: "once" },

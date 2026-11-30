@@ -13,22 +13,28 @@ import { TENSES } from "@/features/writing/tenses";
 // XP); nothing is stored. shortcut: no unlock dates; store unlocks in a
 // table once we want "unlocked on …" or notifications.
 
-// Milestone tracks: each target reached is one level.
+// Milestone tracks (catalog v2, the mobile app's canonical rules): each target reached is one level, 7 levels each.
+// A level already recorded on an account keeps its target; former badges are levels now (Flawless → flawless day 20,
+// First sentence → sentences 1, Word tamer → tamer 1, …).
 export const TRACKS = {
-  streak: [3, 7, 14, 30, 60, 100, 365],
-  reviews: [10, 100, 500, 1_000, 5_000, 10_000],
-  mastered: [1, 10, 50, 100, 250, 500],
-  words: [10, 50, 100, 500, 1_000],
-  known: [10, 50, 100, 500],
-  xp: [100, 1_000, 5_000, 10_000, 50_000],
-  level: [5, 10, 20, 50],
-  perfectDays: [1, 5, 10, 30, 100],
-  bestDay: [20, 50, 100, 200],
-  activeDays: [7, 30, 100, 365],
+  streak: [3, 7, 30, 100, 365, 500, 730],
+  reviews: [10, 100, 500, 1_000, 2_500, 5_000, 10_000],
+  mastered: [1, 10, 50, 100, 250, 500, 1_000],
+  words: [10, 50, 100, 250, 500, 1_000, 2_000],
+  known: [10, 50, 100, 250, 500, 1_000, 2_000],
+  xp: [100, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000],
+  level: [5, 10, 20, 35, 50, 75, 100],
+  perfectDays: [1, 5, 10, 30, 60, 100, 365],
+  bestDay: [20, 50, 100, 150, 200, 300, 500],
+  activeDays: [7, 30, 100, 365, 500, 730, 1_000],
   // Writing practice on word pages.
-  sentences: [10, 50, 100, 500, 1_000],
-  cleanSentences: [10, 50, 100, 500],
-  tensesUsed: [3, 6, 9, TENSES.length],
+  sentences: [1, 10, 50, 100, 250, 500, 1_000],
+  cleanSentences: [5, 10, 25, 50, 100, 250, 500],
+  tensesUsed: [2, 3, 4, 6, 8, 10, TENSES.length],
+  flawlessDay: [10, 20, 30, 50, 75, 100, 150],
+  cleanRun: [10, 50, 100, 200, 300, 500, 1_000],
+  tamer: [1, 3, 5, 10, 20, 30, 50],
+  specialist: [1, 3, 5, 8, 11, 16, 22],
 } as const satisfies Record<string, readonly number[]>;
 
 export type TrackId = keyof typeof TRACKS;
@@ -57,14 +63,11 @@ export const BADGE_IDS = [
   "firstStep",
   "comeback",
   "weekendWarrior",
-  "flawless",
   "sharpshooter",
   "allLevels",
   "advanced",
   "fullHouse",
-  "leechSlayer",
   "perfectWeek",
-  "firstSentence",
   "tenseMaster",
   // Secret: hidden until earned (SECRET_BADGES).
   "nightOwl",
@@ -77,7 +80,6 @@ export type BadgeId = (typeof BADGE_IDS)[number];
 
 export const SECRET_BADGES: ReadonlySet<BadgeId> = new Set(["nightOwl", "earlyBird", "cleanSweep", "phoenix"]);
 
-export const FLAWLESS_MIN = 20;
 export const SHARPSHOOTER = { accuracy: 0.9, minReviews: 100 };
 export const ADVANCED_MIN = 100;
 export const COMEBACK_GAP = 7;
@@ -147,16 +149,13 @@ export function badges(input: AchievementInput): Record<BadgeId, boolean> {
     firstStep: input.reviews > 0,
     comeback: hasComeback(reviewDays),
     weekendWarrior: hasFullWeekend(reviewDays),
-    flawless: input.days.some((d) => d.forgot === 0 && d.remembered >= FLAWLESS_MIN),
     sharpshooter: input.reviews >= SHARPSHOOTER.minReviews && (input.accuracy ?? 0) >= SHARPSHOOTER.accuracy,
     allLevels: CEFR.every((level) => reviewedLevels.has(level)),
     advanced: advancedReviews >= ADVANCED_MIN,
     fullHouse: [1, 2, 3, 4, 5].every((box) => (input.perBox[box] ?? 0) > 0),
-    leechSlayer: input.hardWords.some((w) => w.box === 5),
     perfectWeek:
       (longestStreak(input.days.filter((d) => reviewsOf(d) >= PERFECT_DAY_MIN && d.forgot === 0).map((d) => d.day))
         ?.length ?? 0) >= PERFECT_WEEK,
-    firstSentence: input.sentences > 0,
     tenseMaster: input.wordTenses >= TENSES.length,
     nightOwl: input.nightReviews > 0,
     earlyBird: input.earlyReviews > 0,
@@ -165,8 +164,35 @@ export function badges(input: AchievementInput): Record<BadgeId, boolean> {
   };
 }
 
+// What each track counts.
+export function trackValues(input: AchievementInput): Record<TrackId, number> {
+  return {
+    streak: input.longestStreak,
+    reviews: input.reviews,
+    mastered: input.mastered,
+    words: input.words,
+    known: input.known,
+    xp: input.xp,
+    level: input.level,
+    perfectDays: input.perfectDays,
+    bestDay: input.bestDay,
+    activeDays: input.activeDays,
+    sentences: input.sentences,
+    cleanSentences: input.cleanSentences,
+    tensesUsed: input.tensesUsed,
+    // The most words remembered on one day without forgetting any.
+    flawlessDay: Math.max(0, ...input.days.filter((d) => d.forgot === 0).map((d) => d.remembered)),
+    cleanRun: input.longestCleanRun,
+    // Of the learner's hardest words, how many are in box 5.
+    tamer: input.hardWords.filter((w) => w.box === 5).length,
+    // Topic badges earned.
+    specialist: TOPICS.filter((t) => (input.topicMastered[t] ?? 0) >= TOPIC_MASTERY).length,
+  };
+}
+
 export function achievements(input: AchievementInput) {
-  const tracks = TRACK_IDS.map((id) => trackProgress(id, input[id === "streak" ? "longestStreak" : id]));
+  const values = trackValues(input);
+  const tracks = TRACK_IDS.map((id) => trackProgress(id, values[id]));
   const earned = badges(input);
 
   const topics = TOPICS.map((id) => {
