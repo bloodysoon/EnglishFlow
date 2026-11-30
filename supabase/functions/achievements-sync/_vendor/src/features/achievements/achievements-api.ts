@@ -4,7 +4,6 @@ import { applyStreakFreezes } from "../learning/streak-freezes.ts";
 import {
   achievementInput,
   achievements,
-  closestGoals,
   HARD_WORDS_LIMIT,
   monthlyChallenges,
   parseRarity,
@@ -14,7 +13,6 @@ import {
   type BadgeId,
   type Challenge,
   type TrackId,
-  type TrackProgress,
 } from "./achievements.ts";
 import type { LedgerRow } from "./achievements-v1-view.ts";
 
@@ -37,7 +35,6 @@ export type AchievementsData = {
   input: AchievementInput;
   today: string;
   challenge: { current: Challenge; past: Challenge[] };
-  goals: TrackProgress[];
   rarity: Record<string, number> | null;
   missing: Part[];
   // The permanent record (achievement_unlocks, own rows only): null = couldn't be read, NEVER "none".
@@ -75,21 +72,6 @@ export function unchecked(missing: readonly Part[]) {
   };
 }
 
-// The overview's counts. A category is `partial` when an item in it that
-// isn't earned couldn't be checked: its count is then a floor, not a total.
-export type Count = { value: number; max: number; partial: boolean };
-export function overviewCounts(data: Pick<AchievementsData, "result" | "missing">): { badges: Count; milestones: Count; topics: Count; all: Count } {
-  const { result } = data;
-  const skip = unchecked(data.missing);
-  const badges = { value: Object.values(result.badges).filter(Boolean).length, max: Object.keys(result.badges).length, partial: [...skip.badges].some((id) => !result.badges[id]) };
-  const milestones = {
-    value: result.tracks.reduce((s, t) => s + t.tier, 0),
-    max: result.tracks.reduce((s, t) => s + t.targets.length, 0),
-    partial: result.tracks.some((t) => skip.tracks.has(t.id) && t.next !== null),
-  };
-  const topics = { value: result.topics.filter((t) => t.earned).length, max: result.topics.length, partial: skip.topics && result.topics.some((t) => !t.earned) };
-  return { badges, milestones, topics, all: { value: result.unlocked, max: result.total, partial: badges.partial || milestones.partial || topics.partial } };
-}
 
 // One Supabase answer: data or error (status 0 = never reached the server).
 type Res = { data: unknown; error: unknown; status?: number; count?: number | null };
@@ -159,7 +141,6 @@ export function assembleAchievements(r: Responses, fallbackToday: string): Achie
       input,
       today,
       challenge: monthlyChallenges(input.days, today),
-      goals: closestGoals(result.tracks),
       rarity: r.rarity.error ? null : parseRarity(r.rarity.data),
       missing,
       ledgerRows: parseLedger(r.ledger),

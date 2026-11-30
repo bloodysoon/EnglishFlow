@@ -15,9 +15,7 @@
 // The secrecy is the app's presentation only: the catalog ships in the app bundle and can be read from it.
 import { unchecked, type AchievementsData, type Part } from "./achievements-api.ts";
 import type { Achievements } from "./achievements.ts";
-import { closestGoals } from "./achievements.ts";
 import { CATALOG, CATALOG_VERSION, COMPLETIONIST_ID, COMPLETIONIST_V1, visibleUnit, type CatalogUnit, type Category } from "./catalog.ts";
-import { recordedResult, type RecordedResult } from "./ledger-overlay.ts";
 import { coverage, evaluateNew, publicView, type ExtraInputs, type Hardening, type UnitResult } from "./evaluate-v1.ts";
 
 export type Status = "recorded" | "saving" | "locked" | "unavailable" | "hidden";
@@ -231,14 +229,3 @@ export function collectionOf(data: AchievementsData, readFor: string, viewer: st
 // The ids the server keeps behind a trust check (achievement_catalog.trust_source): reached here, never recorded
 // until that check exists.
 export const GATED_IDS: ReadonlySet<string> = new Set(CATALOG.filter((u) => coverage(u).hardening !== null).map((u) => u.id));
-
-export type ShownData = Omit<AchievementsData, "result"> & { result: RecordedResult<Achievements> };
-
-// The screen's data with the permanent record deciding every unlock (ledger-overlay.ts, shared with the web): the
-// device's own evaluation stays as progress only, and goals skip levels that are held (they can't be finished by
-// learning more). The sync keeps using the device's evaluation (`data`), never this.
-export function shownData(data: AchievementsData): ShownData {
-  const recorded = new Set((data.ledgerRows ?? []).map((r) => r.achievement_id));
-  const result = recordedResult(data.result, recorded, GATED_IDS);
-  return { ...data, result, goals: closestGoals(result.tracks.filter((t) => t.hold === null)) };
-}
