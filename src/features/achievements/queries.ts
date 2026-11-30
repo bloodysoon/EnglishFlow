@@ -55,18 +55,21 @@ export async function syncAchievements(supabase: SupabaseClient): Promise<void> 
 // The permanent record: the learner's achievement_unlocks ids (RLS: own rows only), and the ids the server keeps
 // behind a trust check (achievement_catalog.trust_source). available = false: the record couldn't be read, so
 // nothing may be shown as unlocked (and nothing published from it).
-export async function getMyLedger(supabase: SupabaseClient): Promise<{ available: boolean; recorded: Set<string>; gated: Set<string> }> {
+export async function getMyLedger(
+  supabase: SupabaseClient,
+): Promise<{ available: boolean; recorded: Set<string>; unlockedAt: Map<string, string | null>; gated: Set<string> }> {
   const [rows, gates] = await Promise.all([
-    supabase.from("achievement_unlocks").select("achievement_id"),
+    supabase.from("achievement_unlocks").select("achievement_id, unlocked_at"),
     supabase.from("achievement_catalog").select("id").not("trust_source", "is", null),
   ]);
   if (gates.error) logSupabaseError("[Achievements] Catalog failed", gates.error);
   const gated = new Set((gates.data ?? []).map((r) => String(r.id)));
   if (rows.error || !Array.isArray(rows.data)) {
     if (rows.error) logSupabaseError("[Achievements] Permanent record failed", rows.error);
-    return { available: false, recorded: new Set(), gated };
+    return { available: false, recorded: new Set(), unlockedAt: new Map(), gated };
   }
-  return { available: true, recorded: new Set(rows.data.map((r) => String(r.achievement_id))), gated };
+  const unlockedAt = new Map(rows.data.map((r) => [String(r.achievement_id), typeof r.unlocked_at === "string" ? r.unlocked_at : null]));
+  return { available: true, recorded: new Set(unlockedAt.keys()), unlockedAt, gated };
 }
 
 // Everything the achievement rules read, for the signed-in learner. The rules run here for progress only: what is
@@ -105,7 +108,8 @@ export async function getMyAchievements(supabase: SupabaseClient, { sync = true 
   });
 
   const result = recordedResult(local, record.recorded, record.gated);
-  return { result, overview, stats, ledgerAvailable: record.available };
+  // `local` (the engine's own evaluation) is progress only; `record` is what is unlocked.
+  return { result, local, record, overview, stats, ledgerAvailable: record.available };
 }
 
 // Share of learners holding each badge; null until enough learners have a
