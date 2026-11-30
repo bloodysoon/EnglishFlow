@@ -94,9 +94,9 @@ export type Responses = {
 export function parseLedger(res: Res | undefined): LedgerRow[] | null {
   if (!res || res.error || !Array.isArray(res.data)) return null;
   const rows: LedgerRow[] = [];
-  for (const r of res.data as { achievement_id?: unknown; unlocked_at?: unknown; catalog_version?: unknown }[]) {
+  for (const r of res.data as { achievement_id?: unknown; unlocked_at?: unknown; catalog_version?: unknown; source?: unknown }[]) {
     if (typeof r?.achievement_id !== "string") continue;
-    rows.push({ achievement_id: r.achievement_id, unlocked_at: typeof r.unlocked_at === "string" ? r.unlocked_at : "", catalog_version: typeof r.catalog_version === "number" ? r.catalog_version : null });
+    rows.push({ achievement_id: r.achievement_id, unlocked_at: typeof r.unlocked_at === "string" ? r.unlocked_at : "", catalog_version: typeof r.catalog_version === "number" ? r.catalog_version : null, source: typeof r.source === "string" ? r.source : null });
   }
   return rows;
 }
@@ -168,7 +168,7 @@ export async function loadAchievements(client: SupabaseClient, userId: string, t
       sentences().select("id", { count: "exact", head: true }).eq("user_id", userId).eq("issues", "[]").or("tense_ok.is.null,tense_ok.is.true"),
       sentences().select("word_id, tense").eq("user_id", userId).eq("issues", "[]").eq("tense_ok", true).limit(SENTENCE_ROW_CAP),
       // The permanent record: read-only, own rows (RLS "Learners read their unlocks"); nothing here can write it.
-      client.from("achievement_unlocks").select("achievement_id, catalog_version, unlocked_at").eq("user_id", userId),
+      client.from("achievement_unlocks").select("achievement_id, catalog_version, unlocked_at, source").eq("user_id", userId),
       // One row, not the catalog: is the database on this app's catalog version?
       client.from("achievement_catalog").select("version").order("version", { ascending: false }).limit(1),
     ]);

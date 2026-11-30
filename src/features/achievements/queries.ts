@@ -59,7 +59,7 @@ export async function getMyLedger(
   supabase: SupabaseClient,
 ): Promise<{ available: boolean; recorded: Set<string>; unlockedAt: Map<string, string | null>; gated: Set<string> }> {
   const [rows, gates] = await Promise.all([
-    supabase.from("achievement_unlocks").select("achievement_id, unlocked_at"),
+    supabase.from("achievement_unlocks").select("achievement_id, unlocked_at, source"),
     supabase.from("achievement_catalog").select("id").not("trust_source", "is", null),
   ]);
   if (gates.error) logSupabaseError("[Achievements] Catalog failed", gates.error);
@@ -68,7 +68,9 @@ export async function getMyLedger(
     if (rows.error) logSupabaseError("[Achievements] Permanent record failed", rows.error);
     return { available: false, recorded: new Set(), unlockedAt: new Map(), gated };
   }
-  const unlockedAt = new Map(rows.data.map((r) => [String(r.achievement_id), typeof r.unlocked_at === "string" ? r.unlocked_at : null]));
+  // A backfilled row (found on the first sync, earned earlier) is dated when it was recorded, not earned: undated here,
+  // so it never reads "New" or "unlocked on <first sync>".
+  const unlockedAt = new Map(rows.data.map((r) => [String(r.achievement_id), r.source !== "backfill" && typeof r.unlocked_at === "string" ? r.unlocked_at : null]));
   return { available: true, recorded: new Set(unlockedAt.keys()), unlockedAt, gated };
 }
 

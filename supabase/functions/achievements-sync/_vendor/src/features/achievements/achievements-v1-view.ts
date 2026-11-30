@@ -21,7 +21,8 @@ export type Status = "recorded" | "saving" | "locked" | "unavailable" | "hidden"
 export const STATUSES: readonly Status[] = ["recorded", "saving", "locked", "unavailable", "hidden"];
 
 // One achievement_unlocks row as Supabase returns it (the learner can read only their own rows: RLS).
-export type LedgerRow = { achievement_id: string; unlocked_at: string; catalog_version?: number | null };
+// source "backfill": found on the first sync, earned earlier: unlocked_at is when it was recorded, not earned.
+export type LedgerRow = { achievement_id: string; unlocked_at: string; catalog_version?: number | null; source?: string | null };
 // The ledger read for an account; null when it couldn't be read (offline, error, not loaded yet).
 export type Ledger = { userId: string; rows: readonly LedgerRow[] } | null;
 
@@ -117,8 +118,10 @@ export function buildCollection(input: {
       if (!issues.unknownLedgerIds.includes(id)) issues.unknownLedgerIds.push(id);
       continue;
     }
-    const at = validTime(row.unlocked_at) ? row.unlocked_at : null;
-    if (!at && !issues.badTimestamps.includes(id)) issues.badTimestamps.push(id);
+    // A backfilled row's date is the first sync's, not when it was earned: shown undated (and never "New").
+    const backfill = row.source === "backfill";
+    const at = !backfill && validTime(row.unlocked_at) ? row.unlocked_at : null;
+    if (!at && !backfill && !issues.badTimestamps.includes(id)) issues.badTimestamps.push(id);
     if (recorded.has(id)) {
       if (!issues.duplicateLedgerIds.includes(id)) issues.duplicateLedgerIds.push(id);
       const prev = recorded.get(id) ?? null;
