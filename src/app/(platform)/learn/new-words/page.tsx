@@ -92,7 +92,7 @@ export default async function LearnPage({ searchParams }: PageProps<"/learn/new-
           <div data-tour="card" className="mt-4 scroll-mt-24 lg:scroll-mt-8">
             {/* A new filter starts a fresh pile of cards. */}
             <WordTriage
-              key={`${filters.topics}|${filters.partsOfSpeech}`}
+              key={`${filters.levels}|${filters.topics}|${filters.partsOfSpeech}`}
               initialCards={newCards}
               filters={filters}
               language={settings.translationLanguage}

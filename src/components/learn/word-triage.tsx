@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronRight, Eye, Plus, Sparkles, Undo2 
 
 import { countInSession } from "@/components/learn/learn-session";
 import { WordExample, WordHead, WordTranslation, speak, wordBadge } from "@/components/learn/word-card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { fill } from "@/features/i18n/locales";
 import type { PlatformDictionary } from "@/features/i18n/platform";
 import {
@@ -185,8 +185,13 @@ export function WordTriage({
       <div>
         <p className="flex items-center gap-3 border-[3px] border-dashed border-line p-5 font-black">
           <Sparkles className="h-6 w-6 shrink-0" aria-hidden="true" />
-          {filters.topics.length + filters.partsOfSpeech.length > 0 ? t.noMatch : t.allSeen}
+          {filters.topics.length + filters.partsOfSpeech.length + filters.levels.length > 0 ? t.noMatch : t.allSeen}
         </p>
+        {filters.topics.length + filters.partsOfSpeech.length + filters.levels.length > 0 && (
+          <Link href="/learn/new-words" className={buttonClasses({ variant: "secondary", size: "sm", className: "mt-4" })}>
+            {t.clearFilters}
+          </Link>
+        )}
         {undoButton}
         {error && (
           <p role="alert" className="mt-3 border-[3px] border-line bg-box-1 p-3 font-semibold text-on-box">

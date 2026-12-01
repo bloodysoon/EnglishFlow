@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getLearningSettings } from "@/features/settings/profile";
 import { logSupabaseError } from "@/lib/supabase/log-error";
 import { createClient } from "@/lib/supabase/server";
+import { CEFR_LEVELS } from "@/features/dictionary/cefr";
 import { TOPICS, TOPIC_PARTS_OF_SPEECH } from "@/features/dictionary/topics";
 import { customWordSchema, lemmaSchema } from "../custom-word";
 import { fetchWiktionaryDraft, lookupWord, type WordLookup } from "../lookup";
@@ -16,6 +17,7 @@ type Failure<E extends string> = { success: false; error: E };
 const cardFiltersSchema = z.object({
   topics: z.array(z.enum(TOPICS)).max(TOPICS.length),
   partsOfSpeech: z.array(z.enum(TOPIC_PARTS_OF_SPEECH)).max(TOPIC_PARTS_OF_SPEECH.length),
+  levels: z.array(z.enum(CEFR_LEVELS)).max(1).default([]),
 });
 
 function refreshLearningPages() {

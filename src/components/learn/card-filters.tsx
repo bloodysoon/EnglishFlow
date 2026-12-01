@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 
 import { buttonClasses } from "@/components/ui/button";
+import { CEFR_LEVELS } from "@/features/dictionary/cefr";
 import { TOPIC_PARTS_OF_SPEECH, toggleFilterHref } from "@/features/dictionary/topics";
 import { fill } from "@/features/i18n/locales";
 import type { PlatformDictionary } from "@/features/i18n/platform";
@@ -17,6 +18,7 @@ type Names = { topicNames: Record<string, string>; posNames: Record<string, stri
 
 function activeFilters(filters: CardFilters, { topicNames, posNames }: Names) {
   return [
+    ...filters.levels.map((value) => ({ kind: "levels" as const, value, name: value })),
     ...filters.topics.map((value) => ({ kind: "topics" as const, value, name: topicNames[value] ?? value })),
     ...filters.partsOfSpeech.map((value) => ({
       kind: "partsOfSpeech" as const,
@@ -64,6 +66,7 @@ export function CardFilterMenu({
   }, []);
 
   const groups = [
+    { kind: "levels" as const, label: t.filterLevel, values: [...CEFR_LEVELS], names: {} as Record<string, string> },
     { kind: "topics" as const, label: t.filterTopics, values: topicsInUse, names: topicNames },
     { kind: "partsOfSpeech" as const, label: t.filterPos, values: [...TOPIC_PARTS_OF_SPEECH], names: posNames },
   ].filter((group) => group.values.length > 0);

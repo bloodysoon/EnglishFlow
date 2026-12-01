@@ -5,6 +5,14 @@ import { WelcomeForm } from "@/components/profile/welcome-form";
 import { LogoLink } from "@/components/ui/logo-link";
 import { logoutAction } from "@/features/auth/actions/logout.action";
 import { getPlatformI18n } from "@/features/i18n/platform";
+import { TOPICS } from "@/features/dictionary/topics";
+import { getTopicsInUse } from "@/features/learning/queries";
+import { getLearningSettings } from "@/features/settings/profile";
+import {
+  effectiveDailyGoal,
+  getPlan,
+  maxDailyGoal,
+} from "@/features/subscription/plans";
 import { createClient } from "@/lib/supabase/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -12,8 +20,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.welcome.title };
 }
 
-// First visit after sign-up: the platform layout sends learners here until
-// they have a nickname. Outside (platform) so that redirect cannot loop.
+// First-run setup after sign-up: the platform layout sends learners here until
+// they have a nickname (saved on the last step). Outside (platform) so that redirect cannot loop.
 export default async function WelcomePage() {
   const supabase = await createClient();
   const {
@@ -21,14 +29,35 @@ export default async function WelcomePage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [{ data }, { locale, t }] = await Promise.all([
-    supabase.from("profiles").select("username").eq("id", user.id).maybeSingle(),
-    getPlatformI18n(),
-  ]);
+  const [{ data }, { locale, t }, { settings, app }, plan, inUse] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select("username, display_name")
+        .eq("id", user.id)
+        .maybeSingle(),
+      getPlatformI18n(),
+      getLearningSettings(),
+      getPlan(supabase),
+      // No topics step content if this fails: the learner can skip it.
+      getTopicsInUse(supabase).catch((): string[] => []),
+    ]);
+  // Setup is done once there is a nickname: returning learners never see it again.
   if (data?.username) redirect("/dashboard");
 
+  // A nickname suggestion from the account (Google name or email), when it fits the rules.
+  const suggestion = String(
+    data?.display_name || user.email?.split("@")[0] || "",
+  )
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "")
+    .slice(0, 20);
+
   return (
-    <div lang={locale} className="flex min-h-dvh flex-col bg-canvas pt-[env(safe-area-inset-top)] text-fg">
+    <div
+      lang={locale}
+      className="flex min-h-dvh flex-col bg-canvas pt-[env(safe-area-inset-top)] text-fg"
+    >
       <header className="flex items-center justify-between gap-3 border-b-[3px] border-line px-4 py-5 sm:px-8 lg:px-10">
         <LogoLink />
         <form action={logoutAction}>
@@ -41,25 +70,25 @@ export default async function WelcomePage() {
         </form>
       </header>
 
-      <main className="flex flex-1 items-center justify-center px-4 py-12 sm:px-8">
-        <section
-          aria-labelledby="welcome-title"
-          className="w-full max-w-md border-[3px] border-line bg-raised p-6 shadow-brutal sm:p-8"
-        >
-          <h1 id="welcome-title" className="text-3xl font-black tracking-tight uppercase sm:text-4xl">
-            {t.welcome.title}
-            <span className="text-primary">.</span>
-          </h1>
-          <p className="mt-3 font-semibold text-pretty text-muted">{t.welcome.lead}</p>
-          <div className="mt-6">
-            <WelcomeForm
-              t={t.welcome}
-              profile={t.profile}
-              sessionEnded={t.common.sessionEnded}
-              unexpected={t.common.unexpected}
-            />
-          </div>
-        </section>
+      <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
+        <WelcomeForm
+          locale={locale}
+          suggestedName={suggestion.length >= 3 ? suggestion : ""}
+          learning={settings}
+          goalOptions={app.dailyGoalOptions.filter(
+            (g) => effectiveDailyGoal(plan, g) === g,
+          )}
+          maxGoal={maxDailyGoal(plan)}
+          topicsInUse={TOPICS.filter((topic) => inUse.includes(topic))}
+          t={{
+            welcome: t.welcome,
+            profile: t.profile,
+            settings: t.settings,
+            common: t.common,
+            dashboard: t.dashboard,
+            topics: t.topics,
+          }}
+        />
       </main>
     </div>
   );

@@ -523,20 +523,70 @@ export async function filledTranslations(supabase: SupabaseClient, lemmas: strin
 
 // Random dictionary words I have not sorted yet. A word that is also in a
 // published set uses that checked entry; the rest come from Wiktionary.
-export type CardFilters = { topics: string[]; partsOfSpeech: string[] };
+export type CardFilters = { topics: string[]; partsOfSpeech: string[]; levels: string[] };
+type PickedEntry = { lemma: string; part_of_speech: string; cefr_level: CefrLevel };
+
+// Random dictionary words at one CEFR level that I have not saved yet, with the
+// other filters applied as pick_dictionary_words does (that RPC always serves the
+// easiest open level and takes no level).
+// shortcut: random offset + a few retries, not a true random sample; move into
+// pick_dictionary_words as a p_levels argument once a migration is approved.
+async function pickAtLevel(supabase: SupabaseClient, filters: CardFilters, count: number): Promise<PickedEntry[]> {
+  const pos = filters.partsOfSpeech;
+  const query = () => {
+    let q = supabase
+      .from("dictionary_entries")
+      .select("lemma, part_of_speech, parts_of_speech, cefr_level", { count: "exact" })
+      .eq("cefr_level", filters.levels[0]);
+    if (filters.topics.length) q = q.overlaps("topics", filters.topics);
+    if (pos.length) q = q.or(`parts_of_speech.ov.{${pos.join(",")}},part_of_speech.in.(${pos.join(",")})`);
+    return q;
+  };
+  const BATCH = 60;
+  const { count: total, error } = await query().range(0, 0);
+  if (error) throw error;
+  if (!total) return [];
+
+  const found = new Map<string, PickedEntry>();
+  for (let attempt = 0; attempt < 4 && found.size < count; attempt++) {
+    const from = Math.floor(Math.random() * Math.max(total - BATCH, 0) + 0.5);
+    const { data, error: batchError } = await query().order("lemma").range(from, from + BATCH - 1);
+    if (batchError) throw batchError;
+    const rows = (data ?? []) as (PickedEntry & { parts_of_speech: string[] | null })[];
+    // Which of these I already have (RLS: user_words holds only my rows).
+    const { data: mine, error: mineError } = await supabase
+      .from("user_words")
+      .select("words!inner(lemma)")
+      .in("words.lemma", rows.map((r) => r.lemma));
+    if (mineError) throw mineError;
+    const owned = new Set(((mine ?? []) as unknown as { words: { lemma: string } }[]).map((m) => m.words.lemma));
+    for (const r of rows.filter((r) => !owned.has(r.lemma)).sort(() => Math.random() - 0.5)) {
+      if (found.size >= count) break;
+      const part = pos.find((p) => r.parts_of_speech?.includes(p) || r.part_of_speech === p) ?? r.part_of_speech;
+      found.set(r.lemma, { lemma: r.lemma, part_of_speech: part, cefr_level: r.cefr_level });
+    }
+    if (total <= BATCH) break; // one batch already covered everything
+  }
+  return [...found.values()];
+}
 
 export async function pickDictionaryCards(
   supabase: SupabaseClient,
-  filters: CardFilters = { topics: [], partsOfSpeech: [] },
+  filters: CardFilters = { topics: [], partsOfSpeech: [], levels: [] },
   count = 3,
 ): Promise<TriageCard[]> {
-  const picked = await supabase.rpc("pick_dictionary_words", {
-    p_count: count,
-    p_topics: filters.topics,
-    p_parts_of_speech: filters.partsOfSpeech,
-  });
-  if (picked.error) throw picked.error;
-  const entries = (picked.data as { lemma: string; part_of_speech: string; cefr_level: CefrLevel }[] | null) ?? [];
+  let entries: PickedEntry[];
+  if (filters.levels.length) {
+    entries = await pickAtLevel(supabase, filters, count);
+  } else {
+    const picked = await supabase.rpc("pick_dictionary_words", {
+      p_count: count,
+      p_topics: filters.topics,
+      p_parts_of_speech: filters.partsOfSpeech,
+    });
+    if (picked.error) throw picked.error;
+    entries = (picked.data as PickedEntry[] | null) ?? [];
+  }
   if (entries.length === 0) return [];
 
   const lemmas = entries.map((e) => e.lemma);
