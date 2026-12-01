@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { learningStats, streakDays, utcDay } from "./stats";
+import { dueForecast, learningStats, streakDays, utcDay } from "./stats";
 
 const today = "2026-11-14";
 
@@ -69,5 +69,23 @@ describe("streakDays", () => {
 
   it("crosses month boundaries", () => {
     expect(streakDays(["2026-12-01", "2026-11-30", "2026-11-29"], "2026-12-01")).toBe(3);
+  });
+});
+
+describe("dueForecast", () => {
+  it("counts words per day, overdue in today, skips queued, known and far days", () => {
+    expect(
+      dueForecast(
+        [
+          { box: 2, due_on: "2026-11-10", introduced_on: null },
+          { box: 1, due_on: "2026-11-14", introduced_on: null, count: 2 },
+          { box: 3, due_on: "2026-11-16", introduced_on: null },
+          { box: 4, due_on: "2026-11-21", introduced_on: null },
+          { box: 1, due_on: null, introduced_on: null },
+          { box: 1, due_on: "2026-11-14", introduced_on: null, known: true, count: 9 },
+        ],
+        today,
+      ),
+    ).toEqual([3, 0, 1, 0, 0, 0, 0]);
   });
 });

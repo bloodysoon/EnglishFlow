@@ -72,6 +72,19 @@ export function learningStats(rows: UserWordRow[], today: string): LearningSumma
   return { today, total, dueToday, queued, known, introducedToday, mastered, perBox, nextDueOn };
 }
 
+// Web dueForecast(): words due on each of the next `n` days; index 0 is
+// today with overdue words. Queued and known words have no due day.
+export function dueForecast(rows: UserWordRow[], today: string, n = 7): number[] {
+  const counts = Array<number>(n).fill(0);
+  const start = Date.parse(`${today}T00:00:00Z`);
+  for (const row of rows) {
+    if (row.known || row.due_on === null) continue;
+    const i = Math.max(0, Math.round((Date.parse(`${row.due_on}T00:00:00Z`) - start) / 86_400_000));
+    if (i < n) counts[i] += row.count ?? 1;
+  }
+  return counts;
+}
+
 // my_learning_summary() returns jsonb; a missing field reads as empty.
 export function parseSummary(data: unknown, fallbackToday = utcDay()): LearningSummary {
   const raw = (data ?? {}) as { words?: UserWordRow[] | null; today?: string | null };

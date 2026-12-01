@@ -6,7 +6,7 @@
 
 type Row = Record<string, unknown>;
 
-const addDays = (day: string, days: number) => {
+export const addDays = (day: string, days: number) => {
   const d = new Date(`${day}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
@@ -151,6 +151,13 @@ export function accuracyTrend(days: DayActivity[], today: string, window = 30) {
   const sum = (list: DayActivity[]) =>
     accuracyOf(list.reduce((acc, d) => ({ remembered: acc.remembered + d.remembered, forgot: acc.forgot + d.forgot }), { remembered: 0, forgot: 0 }));
   const both = lastNDays(days, today, window * 2);
+  return { previous: sum(both.slice(0, window)), current: sum(both.slice(window)) };
+}
+
+// Web reviewsTrend(): reviews over the last `window` days vs the `window` days before them.
+export function reviewsTrend(days: DayActivity[], today: string, window = 30) {
+  const both = lastNDays(days, today, window * 2);
+  const sum = (list: DayActivity[]) => list.reduce((n, d) => n + reviewsOf(d), 0);
   return { previous: sum(both.slice(0, window)), current: sum(both.slice(window)) };
 }
 

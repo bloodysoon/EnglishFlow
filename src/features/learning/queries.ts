@@ -7,7 +7,7 @@ import { splitTranslationCell } from "@/features/dictionary/dictionary-translati
 import { logSupabaseError } from "@/lib/supabase/log-error";
 import { fetchWiktionaryDraft } from "./lookup";
 import type { Statistics } from "./statistics";
-import { learningStats, streakDays, utcDay, type LearningStats, type UserWordRow } from "./stats";
+import { dueForecast, learningStats, streakDays, utcDay, type LearningStats, type UserWordRow } from "./stats";
 import { PRACTICE_COLUMNS, toPracticeEntry } from "@/features/writing/history";
 import { withPractice, wordTimeline, type TimelineStep } from "./timeline";
 
@@ -24,6 +24,8 @@ export type LearningOverview = LearningStats & {
   // Missed days filled by streak freezes; they count for streaks only.
   frozenDays: string[];
   today: string;
+  // Words due on each of the next 7 days, today (with overdue) first.
+  dueByDay: number[];
 };
 
 // Spends earned streak freezes on days missed since the last practice and
@@ -55,6 +57,7 @@ export async function getLearningOverview(supabase: SupabaseClient): Promise<Lea
     streak: streakDays([...(summary.active_days ?? []), ...frozenDays], today),
     frozenDays,
     today,
+    dueByDay: dueForecast(summary.words ?? [], today),
   };
 }
 

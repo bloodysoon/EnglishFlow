@@ -72,3 +72,13 @@ export async function updateFriendAction(
     return { success: false, error: "unexpected" };
   }
 }
+
+// "I'm here": friends see me online for 5 minutes. Best effort.
+export async function touchPresenceAction(): Promise<void> {
+  try {
+    const supabase = await signedInClient();
+    if (supabase) await supabase.rpc("touch_presence");
+  } catch {
+    // offline or signed out: the next tick tries again
+  }
+}

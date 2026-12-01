@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 
+import { useDetailsDismiss } from "@/components/ui/use-details-dismiss";
 import { rememberLocale } from "@/features/i18n/client";
 import { LOCALES, LOCALE_NAMES, LOCALE_PATHS, type Locale } from "@/features/i18n/locales";
 
@@ -14,33 +15,11 @@ type LanguageSwitcherProps = {
   paths?: Record<Locale, string>;
 };
 
-// Native <details> menu: works without JS; the effect only adds closing
-// on an outside click and on Escape.
+// Native <details> menu (useDetailsDismiss).
 export function LanguageSwitcher({ locale, label, paths = LOCALE_PATHS }: LanguageSwitcherProps) {
   const detailsRef = useRef<HTMLDetailsElement>(null);
 
-  useEffect(() => {
-    const details = detailsRef.current;
-    if (!details) return;
-
-    const close = (event: Event) => {
-      if (!details.open) return;
-      if (event instanceof KeyboardEvent) {
-        if (event.key !== "Escape") return;
-        details.open = false;
-        details.querySelector("summary")?.focus();
-        return;
-      }
-      if (!details.contains(event.target as Node)) details.open = false;
-    };
-
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, []);
+  useDetailsDismiss(detailsRef);
 
   return (
     <details ref={detailsRef} className="group relative">

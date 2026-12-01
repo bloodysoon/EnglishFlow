@@ -24,6 +24,44 @@ export const friendSchema = z
 
 export type Friend = z.output<typeof friendSchema>;
 
+// user_profile() (…_user_profile.sql): anyone, by username. The server sends
+// stats and days only for friends or public profiles, and online only for friends.
+export const PROFILE_KINDS = ["self", ...FRIEND_KINDS, "none"] as const;
+export type ProfileKind = (typeof PROFILE_KINDS)[number];
+
+export const userProfileSchema = z
+  .object({
+    user_id: z.uuid(),
+    username: z.string(),
+    kind: z.enum(PROFILE_KINDS),
+    stats: publicStatsSchema.nullable().catch(null),
+    days: z.array(z.object({ day: z.string(), reviews: z.number() })).nullable().catch(null),
+    online: z.boolean().nullable().catch(null),
+    last_seen_at: z.string().nullable().catch(null),
+  })
+  .transform((r) => ({
+    id: r.user_id,
+    username: r.username,
+    kind: r.kind,
+    stats: r.stats,
+    days: r.days,
+    online: r.online,
+    lastSeenAt: r.last_seen_at,
+  }));
+
+export type UserProfile = z.output<typeof userProfileSchema>;
+
+// Online now, or how long ago a friend was seen; null when not told or never seen.
+export type Presence = { kind: "online" } | { kind: "minutes" | "hours" | "days"; n: number } | null;
+export function presenceOf(p: Pick<UserProfile, "online" | "lastSeenAt">, now: number = Date.now()): Presence {
+  if (p.online) return { kind: "online" };
+  if (!p.lastSeenAt) return null;
+  const min = Math.max(1, Math.round((now - Date.parse(p.lastSeenAt)) / 60_000));
+  if (min < 60) return { kind: "minutes", n: min };
+  if (min < 24 * 60) return { kind: "hours", n: Math.round(min / 60) };
+  return { kind: "days", n: Math.round(min / (24 * 60)) };
+}
+
 export function groupFriends(rows: Friend[]): Record<FriendKind, Friend[]> {
   const groups: Record<FriendKind, Friend[]> = { friend: [], incoming: [], outgoing: [], blocked: [] };
   for (const r of rows) groups[r.kind].push(r);

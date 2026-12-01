@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { UserPlus } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { sendFriendRequestAction } from "@/features/friends/actions/friends.action";
 import type { PlatformDictionary } from "@/features/i18n/platform";
@@ -22,6 +24,7 @@ export function AddFriendForm({
   sessionEnded: string;
   unexpected: string;
 }) {
+  const router = useRouter();
   const [username, setUsername] = useState(fixed ?? "");
   const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
@@ -44,6 +47,8 @@ export function AddFriendForm({
         const ok = result.result === "sent" || result.result === "accepted";
         setMessage({ text: t.results[result.result], ok });
         if (ok && !fixed) setUsername("");
+        // On a profile page the relation changed: redraw its buttons.
+        if (ok && fixed) router.refresh();
       } else {
         const errors = { invalid_data: t.invalid, not_signed_in: sessionEnded, unexpected };
         setMessage({ text: errors[result.error], ok: false });
@@ -87,6 +92,11 @@ export function AddFriendForm({
           <UserPlus className="h-4 w-4" aria-hidden="true" />
           {isSending ? t.adding : fixed ? t.addFriend : t.add}
         </Button>
+        {!fixed && valid && (
+          <Link href={`/friends/${username.trim().toLowerCase()}`} className={buttonClasses({ variant: "secondary" })}>
+            {t.viewProfile}
+          </Link>
+        )}
       </div>
       <p role="status" className="text-sm font-bold">
         {message && <span className={message.ok ? undefined : "text-mark"}>{message.text}</span>}

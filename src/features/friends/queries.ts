@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { friendEventSchema, friendSchema, type Friend, type FriendEvent } from "./friends";
+import { friendEventSchema, friendSchema, userProfileSchema, type Friend, type FriendEvent, type UserProfile } from "./friends";
 
 // My friends, requests and the blocks I made, newest change first.
 export async function getFriends(supabase: SupabaseClient): Promise<Friend[]> {
@@ -17,4 +17,11 @@ export async function getFriendEvents(supabase: SupabaseClient): Promise<FriendE
     .order("created_at");
   if (error) throw error;
   return friendEventSchema.array().parse(data ?? []);
+}
+
+// Anyone by exact username; null when no one has it.
+export async function getUserProfile(supabase: SupabaseClient, username: string): Promise<UserProfile | null> {
+  const { data, error } = await supabase.rpc("user_profile", { p_username: username });
+  if (error) throw error;
+  return data ? userProfileSchema.parse(data) : null;
 }

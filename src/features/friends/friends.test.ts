@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { friendEventSchema, friendSchema, friendsByDay, groupFriends } from "./friends";
+import { friendEventSchema, friendSchema, friendsByDay, groupFriends, presenceOf, userProfileSchema } from "./friends";
 
 const row = (username: string, kind: string, since: string, stats: unknown = null) => ({
   user_id: "8f14e45f-ceea-4e7a-9f3b-1c2d3e4f5a6b",
@@ -58,5 +58,36 @@ describe("friendsByDay", () => {
         ["2026-11-22", ["cid"]],
       ]),
     );
+  });
+});
+
+describe("userProfileSchema and presenceOf", () => {
+  const id = "11111111-2222-4333-8444-555555555555";
+
+  it("reads a private stranger: no stats, days or presence", () => {
+    expect(userProfileSchema.parse({ user_id: id, username: "bo", kind: "none", stats: null, days: null, online: null, last_seen_at: null })).toEqual({
+      id,
+      username: "bo",
+      kind: "none",
+      stats: null,
+      days: null,
+      online: null,
+      lastSeenAt: null,
+    });
+  });
+
+  it("reads a friend's days and presence; a broken snapshot hides only the stats", () => {
+    const p = userProfileSchema.parse({ user_id: id, username: "ana", kind: "friend", stats: { broken: true }, days: [{ day: "2026-12-01", reviews: 4 }], online: false, last_seen_at: "2026-12-04T09:00:00Z" });
+    expect(p.stats).toBeNull();
+    expect(p.days).toEqual([{ day: "2026-12-01", reviews: 4 }]);
+    expect(presenceOf(p, Date.parse("2026-12-04T12:00:00Z"))).toEqual({ kind: "hours", n: 3 });
+  });
+
+  it("says online, minutes, days, or nothing", () => {
+    const now = Date.parse("2026-12-04T12:00:00Z");
+    expect(presenceOf({ online: true, lastSeenAt: null }, now)).toEqual({ kind: "online" });
+    expect(presenceOf({ online: false, lastSeenAt: "2026-12-04T11:50:00Z" }, now)).toEqual({ kind: "minutes", n: 10 });
+    expect(presenceOf({ online: false, lastSeenAt: "2026-12-02T12:00:00Z" }, now)).toEqual({ kind: "days", n: 2 });
+    expect(presenceOf({ online: null, lastSeenAt: null }, now)).toBeNull();
   });
 });

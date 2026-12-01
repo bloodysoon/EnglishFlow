@@ -65,6 +65,19 @@ export function learningStats(rows: UserWordRow[], today: string): LearningStats
   return { total, dueToday, queued, known, introducedToday, mastered, perBox, nextDueOn };
 }
 
+// Words to review on each of the next `n` days; index 0 is today and
+// includes overdue words. Queued and known words have no due day.
+export function dueForecast(rows: UserWordRow[], today: string, n = 7): number[] {
+  const counts = Array<number>(n).fill(0);
+  const start = Date.parse(`${today}T00:00:00Z`);
+  for (const row of rows) {
+    if (row.known || row.due_on === null) continue;
+    const i = Math.max(0, Math.round((Date.parse(`${row.due_on}T00:00:00Z`) - start) / 86_400_000));
+    if (i < n) counts[i] += row.count ?? 1;
+  }
+  return counts;
+}
+
 // Days in a row with at least one review, ending today, or yesterday if
 // the learner has not practised yet today (the streak is still alive).
 export function streakDays(activityDays: Iterable<string>, today: string): number {

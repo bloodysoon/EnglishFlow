@@ -8,6 +8,7 @@ import {
   lastNDays,
   longestStreak,
   peakIndex,
+  reviewsTrend,
   shiftHours,
   weekdayTotals,
   type DayActivity,
@@ -131,5 +132,13 @@ describe("peakIndex", () => {
   it("is -1 when everything is zero", () => {
     expect(peakIndex([0, 0])).toBe(-1);
     expect(peakIndex([1, 3, 3])).toBe(1);
+  });
+});
+
+describe("reviewsTrend", () => {
+  it("sums reviews in the last window and the window before", () => {
+    expect(
+      reviewsTrend([day("2026-01-01", 2, 1), day("2026-01-03", 4), day("2026-01-04", 1, 1)], "2026-01-04", 2),
+    ).toEqual({ previous: 3, current: 6 });
   });
 });

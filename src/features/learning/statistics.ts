@@ -127,6 +127,13 @@ export function accuracyTrend(days: DayActivity[], today: string, window = 30) {
   };
 }
 
+// Reviews over the last `window` days vs the `window` days before them.
+export function reviewsTrend(days: DayActivity[], today: string, window = 30) {
+  const both = lastNDays(days, today, window * 2);
+  const sum = (list: DayActivity[]) => list.reduce((n, d) => n + reviewsOf(d), 0);
+  return { previous: sum(both.slice(0, window)), current: sum(both.slice(window)) };
+}
+
 // Reviews per weekday, Monday first.
 export function weekdayTotals(days: DayActivity[]): number[] {
   const totals = Array<number>(7).fill(0);

@@ -45,16 +45,12 @@ export default async function FriendsPage() {
       className="flex flex-wrap items-center justify-between gap-3 border-[3px] border-line bg-raised p-3 shadow-brutal-sm sm:p-4"
     >
       <div className="min-w-0">
-        {friend.kind === "friend" ? (
-          <Link
-            href={`/friends/${friend.username}`}
-            className="font-black break-all underline decoration-2 underline-offset-2 hover:decoration-mark"
-          >
-            @{friend.username}
-          </Link>
-        ) : (
-          <p className="font-black break-all">@{friend.username}</p>
-        )}
+        <Link
+          href={`/friends/${friend.username}`}
+          className="font-black break-all underline decoration-2 underline-offset-2 hover:decoration-mark"
+        >
+          @{friend.username}
+        </Link>
         {friend.stats && (
           <p className="flex flex-wrap items-center gap-x-3 text-sm font-semibold text-muted">
             <span>{fill(f.level, { n: friend.stats.level })}</span>

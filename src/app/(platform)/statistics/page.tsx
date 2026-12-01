@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   ArrowRight,
-  CalendarCheck,
+  Activity,
   CalendarDays,
   Crown,
   Flame,
@@ -16,9 +16,9 @@ import {
   Repeat,
   Sparkles,
   Target,
-  Zap,
 } from "lucide-react";
 
+import { ActivityHeatmap } from "@/components/statistics/activity-heatmap";
 import { HourChart } from "@/components/statistics/hour-chart";
 import { BarChart } from "@/components/statistics/bar-chart";
 import { ChartTip, tipAlign, tipMark } from "@/components/statistics/chart-tip";
@@ -41,26 +41,18 @@ import {
   activitySummary,
   daysBetween,
   heatmapWeeks,
-  intensity,
   lastNDays,
   longestStreak,
   peakIndex,
-  PERFECT_DAY_MIN,
   reviewsOf,
+  reviewsTrend,
   weekdayTotals,
 } from "@/features/learning/statistics";
 import { createClient } from "@/lib/supabase/server";
+import { addDays } from "@/features/learning/stats";
+import { LEITNER_BOXES } from "@/features/leitner/boxes";
 
 const card = "border-[3px] border-line shadow-brutal";
-
-// Heatmap steps: one hue, light → dark (0 = nothing that day).
-const heatTone = [
-  "bg-canvas",
-  "bg-primary/25",
-  "bg-primary/50",
-  "bg-primary/75",
-  "bg-primary",
-] as const;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getPlatformI18n();
@@ -204,13 +196,23 @@ export default async function StatisticsPage() {
       ? Math.round((trend.current - trend.previous) * 100)
       : null;
 
+  // Reviews: last 30 days vs the 30 before; % change only when there is a before.
+  const monthly = reviewsTrend(days, today, 30);
+  const monthlyPct =
+    monthly.previous > 0
+      ? Math.round(((monthly.current - monthly.previous) / monthly.previous) * 100)
+      : null;
+
+  // Ahead: the next 7 days of reviews, and where the words sit now.
+  const forecast = overview.dueByDay;
+  const forecastDay = (i: number, weekday: "short" | "long") =>
+    i === 0 ? s.today : formatDay(locale, addDays(today, i), { weekday });
+  const forecastTotal = forecast.reduce((a, b) => a + b, 0);
+  const boxes = LEITNER_BOXES.map(({ box }) => overview.perBox[box] ?? 0);
+  const boxName = (i: number) => fill(s.boxLabel, { box: LEITNER_BOXES[i].box });
+
   // Heatmap
   const weeks = heatmapWeeks(days, today);
-  const heatMax = Math.max(
-    0,
-    ...weeks.flat().map((cell) => cell?.reviews ?? 0),
-  );
-  const monthOf = (week: (typeof weeks)[number]) => week[0]?.day.slice(0, 7);
 
   // Weekdays, Monday first (2026-11-16 is a Monday).
   const weekdays = weekdayTotals(days);
@@ -294,13 +296,6 @@ export default async function StatisticsPage() {
             tone="bg-raised text-fg"
           />
           <StatCard
-            label={s.perfectDays}
-            value={summary.perfectDays}
-            hint={fill(s.perfectDaysHint, { n: PERFECT_DAY_MIN })}
-            icon={<CalendarCheck className="h-6 w-6" aria-hidden="true" />}
-            tone="bg-raised text-fg"
-          />
-          <StatCard
             label={s.perActiveDay}
             value={summary.avgReviewsPerActiveDay}
             hint={s.perActiveDayHint}
@@ -323,12 +318,18 @@ export default async function StatisticsPage() {
             tone="bg-box-1 text-on-box"
           />
           <StatCard
-            label={s.xp}
-            value={overview.xpTotal.toLocaleString(dateLocale(locale))}
-            hint={fill(t.dashboard.levelLearner, {
-              level: overview.level.level,
-            })}
-            icon={<Zap className="h-6 w-6" aria-hidden="true" />}
+            label={s.last30}
+            value={number(monthly.current)}
+            hint={
+              monthlyPct === null
+                ? s.reviewsTrendNone
+                : monthlyPct > 0
+                  ? fill(s.reviewsUp, { pct: monthlyPct })
+                  : monthlyPct < 0
+                    ? fill(s.reviewsDown, { pct: -monthlyPct })
+                    : s.trendSame
+            }
+            icon={<Activity className="h-6 w-6" aria-hidden="true" />}
             tone="bg-raised text-fg"
           />
         </div>
@@ -346,62 +347,13 @@ export default async function StatisticsPage() {
         <p className="mt-1 text-sm font-semibold text-muted">
           {s.activityLead} {plural(locale, summary.activeDays, s.activeDays)}.
         </p>
-        {/* rtl: on narrow screens the scroller starts at today, on the right. */}
-        <div dir="rtl" className="mt-1 overflow-x-auto pt-10 pb-2">
-          <div
-            dir="ltr"
-            className="inline-flex flex-col gap-1"
-            aria-hidden="true"
-          >
-            <div className="flex gap-[3px]">
-              {weeks.map((week, w) => (
-                <span
-                  key={w}
-                  className="w-3 shrink-0 overflow-visible text-[10px] font-bold whitespace-nowrap text-muted"
-                >
-                  {w > 0 && monthOf(week) !== monthOf(weeks[w - 1]) && week[0]
-                    ? formatDay(locale, week[0].day, { month: "short" })
-                    : ""}
-                </span>
-              ))}
-            </div>
-            <div className="flex gap-[3px]">
-              {weeks.map((week, w) => (
-                <div key={w} className="flex flex-col gap-[3px]">
-                  {week.map((cell, d) =>
-                    cell ? (
-                      <span
-                        key={d}
-                        tabIndex={-1}
-                        className={`h-3 w-3 border border-line/40 ${heatTone[intensity(cell.reviews, heatMax)]} ${tipMark}`}
-                      >
-                        <ChartTip
-                          text={`${fullDate(cell.day)} · ${plural(locale, cell.reviews, s.reviewsCount)}`}
-                          align={tipAlign(w, weeks.length)}
-                        />
-                      </span>
-                    ) : (
-                      <span key={d} className="h-3 w-3" />
-                    ),
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div
-          className="mt-3 flex items-center justify-end gap-1 text-xs font-bold text-muted"
-          aria-hidden="true"
-        >
-          {s.less}
-          {heatTone.map((tone) => (
-            <span
-              key={tone}
-              className={`h-3 w-3 border border-line/40 ${tone}`}
-            />
-          ))}
-          {s.more}
-        </div>
+        <ActivityHeatmap
+          weeks={weeks}
+          locale={locale}
+          reviewsCount={s.reviewsCount}
+          less={s.less}
+          more={s.more}
+        />
       </section>
 
       {/* Last 30 days */}
@@ -521,6 +473,50 @@ export default async function StatisticsPage() {
               reviewsCount={s.reviewsCount}
               peakLabel={s.peakHour}
             />
+          </article>
+        </div>
+      </section>
+
+      {/* What's ahead */}
+      <section
+        aria-labelledby="ahead-heading"
+        className="rise"
+        style={riseStyle(5)}
+      >
+        <h2 id="ahead-heading" className="mb-4 text-xl font-black uppercase">
+          {s.ahead}
+        </h2>
+        <div className="grid gap-5 lg:grid-cols-2">
+          <article className={`bg-raised p-5 sm:p-6 ${card}`}>
+            <h3 className="mb-4 text-sm font-black uppercase">{s.forecast}</h3>
+            <BarChart
+              values={forecast}
+              labels={forecast.map((_, i) => forecastDay(i, "short"))}
+              titles={forecast.map(
+                (n, i) =>
+                  `${forecastDay(i, "long")} · ${plural(locale, n, t.common.words)}`,
+              )}
+              peak={0}
+            />
+            <p className="mt-3 text-sm font-black">
+              {fill(s.forecastTotal, {
+                words: plural(locale, forecastTotal, t.common.words),
+              })}
+            </p>
+          </article>
+          <article className={`bg-raised p-5 sm:p-6 ${card}`}>
+            <h3 className="mb-4 text-sm font-black uppercase">{s.byBox}</h3>
+            <BarChart
+              values={boxes}
+              labels={boxes.map((_, i) => String(LEITNER_BOXES[i].box))}
+              titles={boxes.map(
+                (n, i) => `${boxName(i)} · ${plural(locale, n, t.common.words)}`,
+              )}
+              peak={peakIndex(boxes)}
+            />
+            <p className="mt-3 text-sm font-semibold text-muted">
+              {s.byBoxHint}
+            </p>
           </article>
         </div>
       </section>
