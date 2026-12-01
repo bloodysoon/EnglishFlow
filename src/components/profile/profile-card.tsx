@@ -1,16 +1,21 @@
 import type { ReactNode } from "react";
 import { Flame, Pin, Tags, TrendingUp, Trophy } from "lucide-react";
 
-import { badgeIcons, trackIcons } from "@/components/achievements/icons";
+import { badgeIconOf, trackIcons } from "@/components/achievements/icons";
 import { frameStyles, medalStyles } from "@/components/achievements/medals";
 import { leitnerBoxStyles } from "@/components/landing/leitner-box-styles";
-import { BADGE_IDS, SECRET_BADGES, TRACK_IDS, TRACKS } from "@/features/achievements/achievements";
+import { TRACK_IDS, TRACKS, type BadgeId } from "@/features/achievements/achievements";
+import { CATALOG_BADGES } from "@/features/achievements/catalog";
 import { fill, type Locale } from "@/features/i18n/locales";
 import { dateLocale, type PlatformDictionary } from "@/features/i18n/platform";
 import { currentStreak, type PublicStats } from "@/features/profile/profile";
 import { frameForLevel, levelTitle, medalForTier } from "@/features/rewards/levels";
 
 const card = "border-[3px] border-line shadow-brutal";
+
+// The original badges keep their translations; the newer ones use the catalog's own (English) name.
+export const badgeNameOf = (id: string, a: PlatformDictionary["achievements"]) =>
+  a.badgeList[id as BadgeId]?.name ?? CATALOG_BADGES.get(id)?.name ?? id;
 
 type ProfileCardProps = {
   username: string | null;
@@ -27,7 +32,7 @@ export function ProfileCard({ username, stats, today, locale, t }: ProfileCardPr
   const p = t.profile;
   const pinned = stats.showcase.filter((id) => stats.badges.includes(id));
   // Pinned badges first, in the order the learner chose.
-  const badges = [...pinned, ...BADGE_IDS.filter((id) => stats.badges.includes(id) && !pinned.includes(id))];
+  const badges = [...pinned, ...stats.badges.filter((id) => !pinned.includes(id))];
   const tracks = TRACK_IDS.flatMap((id) => {
     const tier = stats.tracks[id] ?? 0;
     return tier > 0 ? [{ id, tier, total: TRACKS[id].length, reached: TRACKS[id][tier - 1] }] : [];
@@ -46,7 +51,7 @@ export function ProfileCard({ username, stats, today, locale, t }: ProfileCardPr
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {badges.map((id, i) => {
-              const Icon = badgeIcons[id];
+              const Icon = badgeIconOf(id, CATALOG_BADGES.get(id)?.category);
               const isPinned = pinned.includes(id);
               return (
                 <li
@@ -65,7 +70,7 @@ export function ProfileCard({ username, stats, today, locale, t }: ProfileCardPr
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center border-[2px] border-line bg-raised text-fg">
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <span className="min-w-0 text-sm leading-tight font-black uppercase">{a.badgeList[id].name}</span>
+                  <span className="min-w-0 text-sm leading-tight font-black uppercase">{badgeNameOf(id, a)}</span>
                 </li>
               );
             })}
@@ -209,13 +214,13 @@ export function ProfileHeader({ username, stats, today, locale, t, meta, actions
 // badges; the snapshot has no unlock dates, so none are shown.
 function showcaseItems(stats: PublicStats, t: PlatformDictionary) {
   const a = t.achievements;
-  const earned = stats.badges.filter((id) => !SECRET_BADGES.has(id));
+  const earned = stats.badges.filter((id) => !CATALOG_BADGES.get(id)?.secret);
   const pinned = stats.showcase.filter((id) => earned.includes(id));
   return [
-    ...[...pinned, ...BADGE_IDS.filter((id) => earned.includes(id) && !pinned.includes(id))].map((id, i) => ({
+    ...[...pinned, ...earned.filter((id) => !pinned.includes(id))].map((id, i) => ({
       key: `b-${id}`,
-      Icon: badgeIcons[id],
-      name: a.badgeList[id].name,
+      Icon: badgeIconOf(id, CATALOG_BADGES.get(id)?.category),
+      name: badgeNameOf(id, a),
       note: a.earned,
       tone: pinned.includes(id) ? medalStyles.gold : leitnerBoxStyles[(i % 4) + 1],
     })),

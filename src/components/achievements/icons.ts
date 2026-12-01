@@ -26,7 +26,10 @@ import {
   Sparkles,
   Swords,
   Tag,
+  Tags,
   TrendingUp,
+  Trophy,
+  Users,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -68,3 +71,8 @@ export const badgeIcons: Record<BadgeId, LucideIcon> = {
   cleanSweep: Brush,
   phoenix: Bird,
 };
+
+// The newer catalog units have no icon of their own: their category's, else a trophy.
+export const categoryIcons: Record<string, LucideIcon> = { duels: Swords, friends: Users, topics: Tags };
+// The category comes from the catalog (CATALOG_BADGES), passed in so client bundles skip the catalog itself.
+export const badgeIconOf = (id: string, category = ""): LucideIcon => badgeIcons[id as BadgeId] ?? categoryIcons[category] ?? Trophy;

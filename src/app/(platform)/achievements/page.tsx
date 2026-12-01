@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { CalendarCheck, Check, HelpCircle, Lock, Swords, Tags, Trophy, Users, type LucideIcon } from "lucide-react";
+import { CalendarCheck, Check, HelpCircle, Lock, Tags, Trophy, type LucideIcon } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import { CelebrateOnce } from "@/components/achievements/celebrate-once";
 import { DetailDialog } from "@/components/achievements/detail-dialog";
-import { badgeIcons, trackIcons } from "@/components/achievements/icons";
+import { badgeIcons, categoryIcons, trackIcons } from "@/components/achievements/icons";
 import { medalStyles } from "@/components/achievements/medals";
 import { leitnerBoxStyles } from "@/components/landing/leitner-box-styles";
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -43,8 +43,6 @@ const badgeValues: Partial<Record<BadgeId, Record<string, number>>> = {
   cleanSweep: { n: CLEAN_SWEEP },
   phoenix: { n: PHOENIX_FALLS },
 };
-
-const categoryIcons: Record<string, LucideIcon> = { duels: Swords, friends: Users, topics: Tags };
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getPlatformI18n();

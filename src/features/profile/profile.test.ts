@@ -61,6 +61,13 @@ describe("publicStats", () => {
     expect(publicStatsSchema.parse(stats)).toEqual(stats);
   });
 
+  it("lists the newer catalog badges from the permanent record, and lets them be pinned", () => {
+    const stats = publicStats(achievements({ ...empty, reviews: 10 }), 1, 0, "2026-11-19", ["friendInviter"], undefined, new Set(["badge:friendInviter", "badge:madeUp"]));
+    expect(stats.badges).toEqual(["firstStep", "friendInviter"]);
+    expect(stats.showcase).toEqual(["friendInviter"]);
+    expect(publicStatsSchema.parse(stats)).toEqual(stats);
+  });
+
   it("reads snapshots saved before topics and pins existed", () => {
     const old = { level: 1, streak: 0, streakDay: "2026-11-19", badges: [], tracks: {} };
     expect(publicStatsSchema.parse(old)).toMatchObject({ topics: [], showcase: [] });

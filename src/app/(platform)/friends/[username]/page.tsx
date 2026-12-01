@@ -91,8 +91,8 @@ export default async function UserProfilePage({ params }: Props) {
           actions={
             <div className="flex items-start gap-2">
               {profile.kind === "friend" && (
-                <Link href={`/duels?friend=${encodeURIComponent(profile.username)}`} className={`${buttonClasses({})} flex-1 whitespace-nowrap sm:flex-none`}>
-                  <Swords className="h-4 w-4" aria-hidden="true" />
+                <Link href={`/duels?friend=${encodeURIComponent(profile.username)}`} className={`${buttonClasses({})} min-w-0 flex-1 sm:flex-none`}>
+                  <Swords className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {f.challenge}
                 </Link>
               )}

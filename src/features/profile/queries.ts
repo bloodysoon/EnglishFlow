@@ -3,10 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getMyAchievements } from "@/features/achievements/queries";
 import { getEquipped } from "@/features/rewards/inventory";
 import { logSupabaseError } from "@/lib/supabase/log-error";
-import type { BadgeId } from "@/features/achievements/achievements";
 import { publicStats, publicStatsSchema, showcaseSchema, type PublicStats } from "./profile";
 
-export type MyProfile = { username: string | null; isPublic: boolean; showcase: BadgeId[] };
+export type MyProfile = { username: string | null; isPublic: boolean; showcase: string[] };
 
 export async function getMyProfile(supabase: SupabaseClient, userId: string): Promise<MyProfile> {
   const { data, error } = await supabase
@@ -33,7 +32,7 @@ export async function getAchievementsAndPublish(supabase: SupabaseClient, userId
   ]);
   const { overview, result } = data;
   const showcase = showcaseSchema.catch([]).parse(pinned.data?.showcase ?? []);
-  const stats = publicStats(result, overview.level.level, overview.streak, overview.today, showcase, equipped);
+  const stats = publicStats(result, overview.level.level, overview.streak, overview.today, showcase, equipped, data.record.recorded);
   // Never publish from an unreadable record: it would show "no badges" on the public profile.
   if (data.ledgerAvailable) {
     const { error } = await supabase.from("profiles").update({ public_stats: stats }).eq("id", userId);

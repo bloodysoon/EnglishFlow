@@ -3,9 +3,8 @@
 import { useState } from "react";
 import { Pin } from "lucide-react";
 
-import { badgeIcons } from "@/components/achievements/icons";
+import { badgeIconOf } from "@/components/achievements/icons";
 import { Button } from "@/components/ui/button";
-import type { BadgeId } from "@/features/achievements/achievements";
 import { fill } from "@/features/i18n/locales";
 import type { PlatformDictionary } from "@/features/i18n/platform";
 import { updateShowcaseAction } from "@/features/profile/actions/update-showcase.action";
@@ -17,13 +16,15 @@ export function ShowcasePicker({
   initial,
   t,
   badgeNames,
+  badgeCategories,
   sessionEnded,
   unexpected,
 }: {
-  earned: BadgeId[];
-  initial: BadgeId[];
+  earned: string[];
+  initial: string[];
   t: PlatformDictionary["profile"];
-  badgeNames: Record<BadgeId, string>;
+  badgeNames: Record<string, string>;
+  badgeCategories: Record<string, string>; // for the icons of the newer badges
   sessionEnded: string;
   unexpected: string;
 }) {
@@ -34,7 +35,7 @@ export function ShowcasePicker({
   const [status, setStatus] = useState<{ kind: "saved" } | { kind: "error"; message: string } | null>(null);
   const changed = pinned.join() !== saved.join();
 
-  function toggle(id: BadgeId) {
+  function toggle(id: string) {
     setStatus(null);
     if (pinned.includes(id)) return setPinned(pinned.filter((p) => p !== id));
     if (pinned.length >= SHOWCASE_MAX) {
@@ -69,7 +70,7 @@ export function ShowcasePicker({
     <form onSubmit={handleSubmit} className="space-y-5">
       <ul className="flex flex-wrap gap-2">
         {earned.map((id) => {
-          const Icon = badgeIcons[id];
+          const Icon = badgeIconOf(id, badgeCategories[id]);
           const on = pinned.includes(id);
           return (
             <li key={id}>
