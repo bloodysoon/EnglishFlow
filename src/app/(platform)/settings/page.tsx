@@ -5,6 +5,7 @@ import { LogOut } from "lucide-react";
 import { AccentPicker } from "@/components/settings/accent-picker";
 import { AppearanceSettings } from "@/components/settings/appearance-settings";
 import { ChangePasswordForm } from "@/components/settings/change-password-form";
+import { EnglishLevelForm } from "@/components/settings/english-level-form";
 import { LearningSettingsForm } from "@/components/settings/learning-settings-form";
 import { NotificationSettingsForm } from "@/components/settings/notification-settings-form";
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -17,7 +18,7 @@ import { dateLocale, getPlatformI18n } from "@/features/i18n/platform";
 import { getLearningOverview } from "@/features/learning/queries";
 import { ensureTimeZone } from "@/features/time-zone/time-zone";
 import { ACCENT_COOKIE, parseAccent } from "@/features/rewards/levels";
-import { getLearningSettings, getNotificationPrefs } from "@/features/settings/profile";
+import { getEnglishLevel, getLearningSettings, getNotificationPrefs } from "@/features/settings/profile";
 import { cookies } from "next/headers";
 import { effectiveDailyGoal, getPlan, maxDailyGoal } from "@/features/subscription/plans";
 import { getThemePreference } from "@/features/theme/server";
@@ -51,7 +52,11 @@ export default async function SettingsPage() {
     cookies(),
   ]);
   // Read-only: with no device zone, ensureTimeZone never registers anything.
-  const [notificationPrefs, timeZone] = await Promise.all([getNotificationPrefs(supabase, user?.id ?? ""), ensureTimeZone(supabase, null)]);
+  const [notificationPrefs, timeZone, englishLevel] = await Promise.all([
+    getNotificationPrefs(supabase, user?.id ?? ""),
+    ensureTimeZone(supabase, null),
+    user ? getEnglishLevel(supabase, user.id) : null,
+  ]);
   const s = t.settings;
   const { form } = getAuthDictionary(locale);
   const goalOptions = app.dailyGoalOptions.filter((g) => effectiveDailyGoal(plan, g) === g);
@@ -67,6 +72,16 @@ export default async function SettingsPage() {
 
       <div className="rise" style={riseStyle(1)}>
         <SettingsSection id="learning" title={s.learningTitle} description={s.learningDescription}>
+          <div className="mb-8 border-b-[3px] border-line pb-8">
+            <EnglishLevelForm
+              initial={englishLevel}
+              t={s}
+              levels={t.welcome.levels}
+              unsure={t.welcome.unsure}
+              sessionEnded={t.common.sessionEnded}
+              unexpected={t.common.unexpected}
+            />
+          </div>
           <LearningSettingsForm
             initial={learning}
             goalOptions={goalOptions}

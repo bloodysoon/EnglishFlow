@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createClient } from "@/lib/supabase/server";
 import { getAppSettings, type AppSettings } from "./app-settings";
+import { parseEnglishLevel, type CefrLevel } from "@/features/dictionary/cefr";
 import { DEFAULT_KNOWN_GOAL, learningSettingsSchema, readNotificationPrefs, type LearningSettings, type NotificationPrefs } from "./schemas";
 
 // Server only. The learner's saved settings plus the app-wide options
@@ -34,6 +35,12 @@ export async function getLearningSettings(): Promise<{ settings: LearningSetting
       : { translationLanguage: app.defaultTranslationLanguage, dailyGoal: app.defaultDailyGoal, knownGoal: DEFAULT_KNOWN_GOAL },
     app,
   };
+}
+
+// Server only. The learner's English level (profiles.english_level); null = not sure / never chosen.
+export async function getEnglishLevel(supabase: SupabaseClient, userId: string): Promise<CefrLevel | null> {
+  const { data } = await supabase.from("profiles").select("english_level").eq("id", userId).maybeSingle();
+  return parseEnglishLevel(data?.english_level);
 }
 
 // Server only. Which notifications the bell shows; all on until saved.

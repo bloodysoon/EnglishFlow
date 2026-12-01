@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addCefrList, lookupCefrLevel, parseCsv, type CefrIndex } from "./cefr";
+import { addCefrList, drawLevels, LEVEL_WEIGHTS, levelWeights, lookupCefrLevel, parseCsv, parseEnglishLevel, withoutLevel, type CefrIndex, type LevelWeights } from "./cefr";
 
 // Lines in the shape of the real files.
 const cefrj = [
@@ -69,5 +69,45 @@ describe("lookupCefrLevel", () => {
 
   it("rejects a file without the expected columns", () => {
     expect(() => addCefrList(new Map(), "word,level\nx,A1", "cefr-j")).toThrow(/columns/);
+  });
+});
+
+describe("level weights for New Words on All levels", () => {
+  // Deterministic random source (mulberry32), so shares are checked without flakiness.
+  const seeded = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const shares = (weights: LevelWeights, n = 20000) =>
+    Object.fromEntries([...drawLevels(weights, n, seeded(7))].map(([l, c]) => [l, Math.round((c / n) * 100)]));
+
+  it("gives a learner without a level the beginner mix", () => {
+    expect(levelWeights(null)).toEqual(LEVEL_WEIGHTS.A1);
+    const s = shares(levelWeights(null));
+    expect(Math.abs(s.A1 - 70)).toBeLessThanOrEqual(2);
+    expect(Math.abs(s.A2 - 25)).toBeLessThanOrEqual(2);
+    expect(s.B2).toBeUndefined();
+  });
+
+  it("gives a B1 learner mostly B1", () => {
+    const s = shares(levelWeights("B1"));
+    expect(Math.abs(s.B1 - 60)).toBeLessThanOrEqual(2);
+    expect(Object.keys(s).sort()).toEqual(["A2", "B1", "B2"]);
+  });
+
+  it("moves an empty level's share to the others, and draws nothing when all are empty", () => {
+    const s = shares(withoutLevel(levelWeights("B1"), "B1"));
+    expect(s.B1).toBeUndefined();
+    expect(Math.abs(s.A2 - 50)).toBeLessThanOrEqual(2);
+    const none = (["A1", "A2", "B1"] as const).reduce((w, l) => withoutLevel(w, l), levelWeights(null));
+    expect(drawLevels(none, 3).size).toBe(0);
+  });
+
+  it("reads only CEFR levels from the profile", () => {
+    expect(parseEnglishLevel("B2")).toBe("B2");
+    expect(parseEnglishLevel("b2")).toBeNull();
+    expect(parseEnglishLevel(null)).toBeNull();
   });
 });

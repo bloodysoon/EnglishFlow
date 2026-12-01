@@ -12,7 +12,7 @@ import { plural } from "@/features/i18n/plural";
 import { getLearningOverview, getTopicsInUse, pickDictionaryCards, type TriageCard } from "@/features/learning/queries";
 import { introduceTodaysWords } from "@/features/learning/server";
 import { getPlatformI18n } from "@/features/i18n/platform";
-import { getLearningSettings } from "@/features/settings/profile";
+import { getEnglishLevel, getLearningSettings } from "@/features/settings/profile";
 import { PLANS, effectiveDailyGoal, getPlan } from "@/features/subscription/plans";
 import { logSupabaseError } from "@/lib/supabase/log-error";
 import { createClient } from "@/lib/supabase/server";
@@ -40,10 +40,12 @@ export default async function LearnPage({ searchParams }: PageProps<"/learn/new-
     getPlan(supabase),
     getPlatformI18n(),
     // The page still works if picking fails (e.g. the migration is not applied yet).
-    pickDictionaryCards(supabase, filters).catch((error: unknown): TriageCard[] => {
-      logSupabaseError("[Learn] pick_dictionary_words failed", error);
-      return [];
-    }),
+    getEnglishLevel(supabase, user.id)
+      .then((englishLevel) => pickDictionaryCards(supabase, filters, 3, englishLevel))
+      .catch((error: unknown): TriageCard[] => {
+        logSupabaseError("[Learn] Picking new words failed", error);
+        return [];
+      }),
     getTopicsInUse(supabase).catch((): string[] => []),
   ]);
   const l = t.learn;

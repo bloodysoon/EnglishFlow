@@ -138,3 +138,36 @@ export function lookupCefrLevel(
   const easiest = candidates.reduce((best, e) => (levelRank(e.level) < levelRank(best.level) ? e : best));
   return { level: easiest.level, source: easiest.source };
 }
+
+// New Words on "All levels": how often each level is drawn, by the learner's level
+// (profiles.english_level). Not sure / never chosen = the beginner mix. Weights, not quotas: a
+// small pile can come out differently. Same table as the mobile app (discover-filters.ts).
+export type LevelWeights = Partial<Record<CefrLevel, number>>;
+export const LEVEL_WEIGHTS: Record<CefrLevel, LevelWeights> = {
+  A1: { A1: 70, A2: 25, B1: 5 },
+  A2: { A1: 15, A2: 65, B1: 20 },
+  B1: { A2: 20, B1: 60, B2: 20 },
+  B2: { B1: 20, B2: 60, C1: 20 },
+  C1: { B2: 20, C1: 60, C2: 20 },
+  C2: { C1: 25, C2: 75 },
+};
+export const levelWeights = (level: CefrLevel | null): LevelWeights => LEVEL_WEIGHTS[level ?? "A1"];
+export const parseEnglishLevel = (value: unknown): CefrLevel | null => (typeof value === "string" && isCefrLevel(value) ? value : null);
+
+// One level per card, drawn from the weights (levels at 0 are never drawn); nothing when no
+// weight is left. Returns how many cards per level.
+export function drawLevels(weights: LevelWeights, count: number, random: () => number = Math.random): Map<CefrLevel, number> {
+  const levels = CEFR_LEVELS.filter((l) => (weights[l] ?? 0) > 0);
+  const total = levels.reduce((sum, l) => sum + weights[l]!, 0);
+  const draws = new Map<CefrLevel, number>();
+  if (total <= 0) return draws;
+  for (let i = 0; i < count; i++) {
+    let r = random() * total;
+    const level = levels.find((l) => (r -= weights[l]!) < 0) ?? levels[levels.length - 1];
+    draws.set(level, (draws.get(level) ?? 0) + 1);
+  }
+  return draws;
+}
+
+// A level that ran out of open words leaves the mix; drawLevels spreads its share over the rest.
+export const withoutLevel = (weights: LevelWeights, level: CefrLevel): LevelWeights => ({ ...weights, [level]: 0 });

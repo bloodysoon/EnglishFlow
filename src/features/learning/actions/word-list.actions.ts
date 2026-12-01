@@ -11,6 +11,7 @@ import { TOPICS, TOPIC_PARTS_OF_SPEECH } from "@/features/dictionary/topics";
 import { customWordSchema, lemmaSchema } from "../custom-word";
 import { fetchWiktionaryDraft, lookupWord, type WordLookup } from "../lookup";
 import { filledTranslations, pickDictionaryCards, type TriageCard } from "../queries";
+import { getEnglishLevel } from "@/features/settings/profile";
 
 type Failure<E extends string> = { success: false; error: E };
 
@@ -205,7 +206,8 @@ export async function pickNewWordsAction(
   const session = await signedIn();
   if (!session) return { success: false, error: "not_signed_in" };
   try {
-    return { success: true, cards: await pickDictionaryCards(session.supabase, parsed.data) };
+    const englishLevel = await getEnglishLevel(session.supabase, session.user.id);
+    return { success: true, cards: await pickDictionaryCards(session.supabase, parsed.data, 3, englishLevel) };
   } catch (error) {
     logSupabaseError("[Learn] Picking new words failed", error);
     return { success: false, error: "unexpected" };

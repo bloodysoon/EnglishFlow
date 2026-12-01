@@ -18,6 +18,7 @@ import type { PlatformDictionary } from "@/features/i18n/platform";
 import { plural } from "@/features/i18n/plural";
 import { updateProfileAction } from "@/features/profile/actions/update-profile.action";
 import { usernameSchema } from "@/features/profile/profile";
+import { updateEnglishLevelAction } from "@/features/settings/actions/update-english-level.action";
 import { updateLearningSettingsAction } from "@/features/settings/actions/update-learning-settings.action";
 import {
   MAX_DAILY_GOAL,
@@ -32,7 +33,7 @@ const MAX_TOPICS = 3;
 const STEPS = 5;
 
 // Unsaved choices (nickname, CEFR self-estimate, topics) survive a reload in this tab only:
-// profiles has no columns for level or topics yet. Goals and interface language are saved for real.
+// the level is saved to the profile at the end (profiles.english_level); topics have no column yet.
 type Dictionary = Pick<
   PlatformDictionary,
   "welcome" | "profile" | "settings" | "common" | "dashboard" | "topics"
@@ -213,6 +214,9 @@ function Flow({
     try {
       const result = await updateProfileAction({ username, isPublic: false });
       if (result.success) {
+        // The chosen level is kept on the profile (Settings can change it); a skipped step keeps any earlier one.
+        // Best effort: setup is done either way, and the learner can set it in Settings.
+        if (level !== null) await updateEnglishLevelAction(level === "unsure" ? null : level).catch(() => undefined);
         sessionStorage.removeItem(DRAFT_KEY);
         // A chosen level or topics open New Words already filtered, once: they are
         // ordinary URL filters there, so the learner can change or clear them.

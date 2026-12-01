@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { TimelineDay } from "@/features/achievements/timeline";
-import type { CefrLevel } from "@/features/dictionary/cefr";
+import { CEFR_LEVELS, drawLevels, levelWeights, withoutLevel, type CefrLevel } from "@/features/dictionary/cefr";
 import { learnerLevel, type LearnerLevel } from "@/features/leitner/xp";
 import { splitTranslationCell } from "@/features/dictionary/dictionary-translations";
 import { logSupabaseError } from "@/lib/supabase/log-error";
@@ -531,13 +531,13 @@ type PickedEntry = { lemma: string; part_of_speech: string; cefr_level: CefrLeve
 // easiest open level and takes no level).
 // shortcut: random offset + a few retries, not a true random sample; move into
 // pick_dictionary_words as a p_levels argument once a migration is approved.
-async function pickAtLevel(supabase: SupabaseClient, filters: CardFilters, count: number): Promise<PickedEntry[]> {
+async function pickAtLevel(supabase: SupabaseClient, filters: CardFilters, count: number, level: string = filters.levels[0]): Promise<PickedEntry[]> {
   const pos = filters.partsOfSpeech;
   const query = () => {
     let q = supabase
       .from("dictionary_entries")
       .select("lemma, part_of_speech, parts_of_speech, cefr_level", { count: "exact" })
-      .eq("cefr_level", filters.levels[0]);
+      .eq("cefr_level", level);
     if (filters.topics.length) q = q.overlaps("topics", filters.topics);
     if (pos.length) q = q.or(`parts_of_speech.ov.{${pos.join(",")}},part_of_speech.in.(${pos.join(",")})`);
     return q;
@@ -570,23 +570,45 @@ async function pickAtLevel(supabase: SupabaseClient, filters: CardFilters, count
   return [...found.values()];
 }
 
+// "All levels": a level per card from the learner's weights (LEVEL_WEIGHTS, by
+// profiles.english_level; null = the beginner mix). A level with too few open words leaves the
+// mix and its share goes to the others; once every weighted level is used up, any level still
+// open is drawn evenly, so the pile is empty only when nothing at all is left. (pick_dictionary_words
+// would serve only the easiest open level.) Same strategy as the mobile app.
+async function pickAcrossLevels(supabase: SupabaseClient, filters: CardFilters, count: number, englishLevel: CefrLevel | null): Promise<PickedEntry[]> {
+  let weights = levelWeights(englishLevel);
+  const emptied = new Set<CefrLevel>();
+  const out: PickedEntry[] = [];
+  for (let round = 0; round < CEFR_LEVELS.length + 1 && out.length < count; round++) {
+    let draws = drawLevels(weights, count - out.length);
+    if (draws.size === 0) {
+      weights = Object.fromEntries(CEFR_LEVELS.filter((l) => !emptied.has(l)).map((l) => [l, 1]));
+      draws = drawLevels(weights, count - out.length);
+      if (draws.size === 0) break;
+    }
+    const taken = new Set(out.map((e) => e.lemma));
+    const results = await Promise.all(
+      [...draws].map(async ([level, n]) => ({ level, n, got: (await pickAtLevel(supabase, filters, n + taken.size, level)).filter((e) => !taken.has(e.lemma)).slice(0, n) })),
+    );
+    for (const { level, n, got } of results) {
+      out.push(...got);
+      if (got.length < n) {
+        emptied.add(level);
+        weights = withoutLevel(weights, level);
+      }
+    }
+  }
+  // Levels came back grouped; mix them.
+  return out.slice(0, count).sort(() => Math.random() - 0.5);
+}
+
 export async function pickDictionaryCards(
   supabase: SupabaseClient,
   filters: CardFilters = { topics: [], partsOfSpeech: [], levels: [] },
   count = 3,
+  englishLevel: CefrLevel | null = null,
 ): Promise<TriageCard[]> {
-  let entries: PickedEntry[];
-  if (filters.levels.length) {
-    entries = await pickAtLevel(supabase, filters, count);
-  } else {
-    const picked = await supabase.rpc("pick_dictionary_words", {
-      p_count: count,
-      p_topics: filters.topics,
-      p_parts_of_speech: filters.partsOfSpeech,
-    });
-    if (picked.error) throw picked.error;
-    entries = (picked.data as PickedEntry[] | null) ?? [];
-  }
+  const entries = filters.levels.length ? await pickAtLevel(supabase, filters, count) : await pickAcrossLevels(supabase, filters, count, englishLevel);
   if (entries.length === 0) return [];
 
   const lemmas = entries.map((e) => e.lemma);
