@@ -866,6 +866,7 @@ export const ro: PlatformDictionary = {
   },
   duels: {
     title: "Dueluri",
+    resultTitle: "Rezultatul duelului",
     lead: "Provoacă un prieten: 10 cuvinte, câte 7 secunde. Câștigă cine răspunde corect și repede.",
     newTitle: "Duel nou",
     newHint: "Prietenul vede provocarea pe loc și are 5 minute s-o accepte.",
@@ -892,6 +893,8 @@ export const ro: PlatformDictionary = {
     waitingFor: "Așteptăm ca @{name} să accepte…",
     gone: "Această provocare nu mai e valabilă.",
     closed: { declined: "@{name} a refuzat duelul.", cancelled: "Duelul a fost anulat.", expired: "Nimeni n-a acceptat la timp." },
+    closedHint: "Invitația nu mai este activă. Duelul nu va avea loc.",
+    invitedAt: "Invitat",
     round: "Runda {n} din {total}",
     lastRound: "Ultima rundă: puncte duble!",
     getReady: "Pregătește-te…",

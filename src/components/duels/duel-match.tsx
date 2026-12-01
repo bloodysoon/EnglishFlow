@@ -2,12 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, X } from "lucide-react";
+import { Check, Clock, Layers, User, X } from "lucide-react";
 
 import { DuelInviteActions } from "@/components/duels/duel-launcher";
+import { DuelStateArt } from "@/components/duels/duel-art";
+import { avatarTone, paperLight } from "@/components/duels/paper";
 import { buttonClasses } from "@/components/ui/button";
 import {
   DUEL_ROUNDS,
+  LEAGUE_LEVELS,
   ROUND_SECONDS,
   duelPhase,
   duelStateSchema,
@@ -18,6 +21,7 @@ import {
 } from "@/features/duels/duels";
 import { fill } from "@/features/i18n/locales";
 import type { PlatformDictionary } from "@/features/i18n/platform";
+import type { AccentId } from "@/features/rewards/levels";
 import { createClient } from "@/lib/supabase/client";
 
 type Labels = PlatformDictionary["duels"];
@@ -25,7 +29,21 @@ type Labels = PlatformDictionary["duels"];
 // The match screen. The database runs the duel (duel_state / duel_answer);
 // this only shows it. Realtime pings on every change of the duel row, and a
 // light poll covers a dropped connection and closes rounds after a deadline.
-export function DuelMatch({ initial, t, common }: { initial: DuelState; t: Labels; common: PlatformDictionary["common"] }) {
+type Times = { created: string | null; finished: string | null; locale: string };
+
+export function DuelMatch({
+  initial,
+  t,
+  common,
+  accent,
+  times,
+}: {
+  initial: DuelState;
+  t: Labels;
+  common: PlatformDictionary["common"];
+  accent: AccentId;
+  times: Times;
+}) {
   const supabase = useMemo(() => createClient(), []);
   const id = initial.id;
   const [state, setState] = useState(initial);
@@ -105,29 +123,60 @@ export function DuelMatch({ initial, t, common }: { initial: DuelState; t: Label
   const me = state.me.username ?? "?";
   const last = state.rounds.at(-1);
 
-  if (phase === "waiting") {
-    return (
-      <Panel>
-        <p className="text-sm font-black uppercase text-muted">{t.leagues[state.league]}</p>
-        <h2 className="mt-2 font-display text-2xl font-black break-all sm:text-3xl">
-          {state.is_challenger ? fill(t.waitingFor, { name: them }) : fill(t.invitedYou, { name: them })}
-        </h2>
-        <div className="mt-6">
-          <DuelInviteActions duelId={id} mine={state.is_challenger} t={t} common={common} onDone={refresh} />
-        </div>
-      </Panel>
-    );
-  }
-
-  if (phase === "closed") {
+  if (phase === "waiting" || phase === "closed") {
+    const paper = paperLight(accent);
+    const closed = phase === "closed";
     const status = state.status === "declined" || state.status === "cancelled" ? state.status : "expired";
+    const title = closed ? fill(t.closed[status], { name: them }) : state.is_challenger ? fill(t.waitingFor, { name: them }) : fill(t.invitedYou, { name: them });
+    const when = (iso: string) => new Intl.DateTimeFormat(times.locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+    // The info row: who, which league, and when (sent; or when it ended, if the database set that).
+    const info = [
+      { icon: User, label: t.friend, value: `@${them}` },
+      { icon: Layers, label: t.league, value: `${t.leagues[state.league]} · ${LEAGUE_LEVELS[state.league]}` },
+      ...(closed && times.finished
+        ? [{ icon: Clock, label: t.status[status], value: when(times.finished) }]
+        : times.created
+          ? [{ icon: Clock, label: t.invitedAt, value: when(times.created) }]
+          : []),
+    ];
     return (
-      <Panel>
-        <p className="font-display text-2xl font-black">{fill(t.closed[status], { name: them })}</p>
-        <Link href="/duels" className={`mt-6 ${buttonClasses({ variant: "secondary" })}`}>
-          {t.back}
-        </Link>
-      </Panel>
+      <div className="space-y-6">
+        {/* The state: honey while the invite is open, coral once it's closed. One action at most
+            (Cancel, or Accept / Decline); the header's back link leads to Duels. */}
+        <section
+          style={paper}
+          aria-labelledby="duel-state"
+          className={`grid items-center gap-6 border-[3px] border-line p-6 shadow-brutal-lg sm:p-8 md:grid-cols-[minmax(0,1fr)_auto] ${closed ? "bg-box-1" : "bg-box-2"}`}
+        >
+          <div className="min-w-0 space-y-4">
+            <span className="inline-block border-[3px] border-line bg-box-2 px-3 py-1 text-sm font-black uppercase shadow-brutal-sm">
+              {t.leagues[state.league]} · {LEAGUE_LEVELS[state.league]}
+            </span>
+            <h2 id="duel-state" aria-live="polite" className="font-display text-3xl leading-tight font-black break-words uppercase sm:text-4xl">
+              {title}
+            </h2>
+            <p className="max-w-xl font-semibold">{closed ? t.closedHint : t.newHint}</p>
+            {!closed && (
+              <div className="pt-2">
+                <DuelInviteActions duelId={id} mine={state.is_challenger} t={t} common={common} onDone={refresh} prominent />
+              </div>
+            )}
+          </div>
+          <DuelStateArt kind={closed ? "closed" : "waiting"} initial={(state.is_challenger ? me : them).slice(0, 1).toUpperCase()} className="hidden h-40 w-48 justify-self-center sm:block" />
+        </section>
+
+        <dl style={paper} className="grid border-[3px] border-line bg-surface shadow-brutal sm:grid-cols-3">
+          {info.map(({ icon: Icon, label, value }, i) => (
+            <div key={label} className={`flex items-center gap-4 px-5 py-4 ${i ? "border-t-[3px] border-line/15 sm:border-t-0 sm:border-l-[3px]" : ""}`}>
+              <Icon className="h-7 w-7 shrink-0" strokeWidth={2.25} aria-hidden="true" />
+              <div className="min-w-0">
+                <dt className="text-sm font-black uppercase">{label}</dt>
+                <dd className="truncate font-semibold">{value}</dd>
+              </div>
+            </div>
+          ))}
+        </dl>
+      </div>
     );
   }
 
@@ -142,40 +191,79 @@ export function DuelMatch({ initial, t, common }: { initial: DuelState; t: Label
   );
 
   if (phase === "finished") {
-    const title = state.winner === "me" ? t.youWon : state.winner === "them" ? t.youLost : t.draw;
+    const outcome = state.winner === "me" ? "win" : state.winner === "them" ? "loss" : "draw";
+    const title = outcome === "win" ? t.youWon : outcome === "loss" ? t.youLost : t.draw;
+    const paper = paperLight(accent);
+    // Honey with sparks for a win, sky for a draw, plain paper for a loss.
+    const heroTone = outcome === "win" ? "bg-box-2" : outcome === "draw" ? "bg-box-4" : "bg-raised";
     return (
-      <div className="max-w-2xl space-y-6">
-        {scoreboard}
-        <Panel>
-          <h2 className={`font-display text-4xl font-black uppercase ${state.winner === "me" ? "text-primary" : ""}`}>{title}</h2>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href={`/duels?friend=${encodeURIComponent(them)}&league=${state.league}`} className={buttonClasses()}>
+      <div className="space-y-6 sm:space-y-8">
+        {/* The scores the database added up, the league between them. */}
+        <div style={paper} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-[3px] border-line bg-surface px-4 py-3 shadow-brutal sm:px-8 sm:py-4">
+          <BigScore name={me} score={state.me.score} />
+          <div className="flex items-center gap-3 sm:gap-10">
+            <span aria-hidden="true" className="hidden h-12 w-[3px] bg-line sm:block" />
+            <span className="bg-box-3 px-2 py-1 text-xs font-black uppercase text-on-box-3 sm:px-4 sm:text-base">{t.leagues[state.league]}</span>
+            <span aria-hidden="true" className="hidden h-12 w-[3px] bg-line sm:block" />
+          </div>
+          <BigScore name={them} score={state.them.score} alignEnd />
+        </div>
+
+        {/* The outcome, the one action (Rematch; the header leads back to Duels), both players. */}
+        <section style={paper} aria-labelledby="duel-outcome" className={`relative grid items-center gap-6 overflow-hidden border-[3px] border-line p-6 shadow-brutal-lg sm:p-8 md:grid-cols-[minmax(0,1fr)_auto] ${heroTone}`}>
+          <div className="space-y-6">
+            <h2 id="duel-outcome" className="flex items-start gap-2 font-display text-5xl leading-none font-black uppercase sm:text-7xl">
+              <span>{title}</span>
+              {outcome === "win" && (
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-8 w-8 shrink-0 sm:h-12 sm:w-12" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round">
+                  <path d="M5 9 9 3M8 13l9-6M10 19h9" />
+                </svg>
+              )}
+            </h2>
+            <Link href={`/duels?friend=${encodeURIComponent(them)}&league=${state.league}`} className={`${buttonClasses({ size: "lg" })} w-full sm:w-auto sm:min-w-56`}>
               {t.rematch}
             </Link>
-            <Link href="/duels" className={buttonClasses({ variant: "secondary" })}>
-              {t.back}
-            </Link>
           </div>
-        </Panel>
-        <section aria-labelledby="duel-words" className="space-y-3">
-          <h2 id="duel-words" className="text-xl font-black uppercase">
-            {t.words}
+          <Players me={me} them={them} winner={state.winner} />
+        </section>
+
+        <section aria-labelledby="duel-words" className="space-y-4">
+          <h2 id="duel-words" className="flex items-start gap-2 text-3xl font-black uppercase sm:text-4xl">
+            <span>{t.words}</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-7 w-7 shrink-0" fill="none" strokeWidth={3} strokeLinecap="round">
+              <path d="M5 9 9 3M8 13l9-6M10 19h9" className="stroke-box-4" />
+            </svg>
           </h2>
-          <ol className="space-y-2">
+          <ol className="space-y-3">
             {state.rounds.map((r) => (
-              <li key={r.round} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-[3px] border-line bg-raised p-3">
+              <li
+                key={r.round}
+                style={paper}
+                className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 border-[3px] border-line bg-surface px-4 py-3 shadow-brutal-sm lg:grid-cols-[auto_minmax(0,1fr)_auto]"
+              >
+                {/* Round 10 counts double: its number sits on honey. */}
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center border-[3px] border-line font-black ${r.round === DUEL_ROUNDS ? "bg-box-2" : "bg-raised"}`}>{r.round}</span>
                 <span className="min-w-0">
-                  <span className="block font-black break-words" lang="en">
+                  <span className="block text-lg font-black break-words sm:text-xl" lang="en">
                     {r.options[r.correct]}
                   </span>
                   <span className="block text-sm font-semibold text-muted break-words">{r.prompt}</span>
                 </span>
-                <span className="flex flex-wrap gap-x-4 text-sm font-black tabular-nums">
-                  <span>
-                    @{me}: <Outcome round={r} mine t={t} />
+                {/* Wide: fixed columns, so every row's chips line up; narrow: they wrap under the word. */}
+                <span className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-black lg:col-span-1 lg:grid lg:grid-cols-[auto_9rem_3px_auto_9rem]">
+                  {/* Each player's name and chip stay together when wrapping; wide, they become grid cells. */}
+                  <span className="inline-flex items-center gap-2 lg:contents">
+                    <span className="lg:text-right">@{me}:</span>
+                    <span>
+                      <Outcome round={r} mine t={t} />
+                    </span>
                   </span>
-                  <span>
-                    @{them}: <Outcome round={r} mine={false} t={t} />
+                  <span aria-hidden="true" className="hidden h-7 w-[3px] bg-line sm:block" />
+                  <span className="inline-flex items-center gap-2 lg:contents">
+                    <span className="lg:text-right">@{them}:</span>
+                    <span>
+                      <Outcome round={r} mine={false} t={t} />
+                    </span>
                   </span>
                 </span>
               </li>
@@ -273,20 +361,59 @@ function Score({ name, score, alignEnd = false }: { name: string; score: number;
   );
 }
 
-// ✓ +points, ✗ or "no answer" for one player in a closed round.
+// One player in a closed round: a mint "✓ Right! +n" chip, a coral "✗ Wrong" chip, or "No answer".
 function Outcome({ round, mine, t }: { round: DuelRound; mine: boolean; t: Labels }) {
   const choice = mine ? round.my_choice : round.their_choice;
   const points = mine ? round.my_points : round.their_points;
-  if (choice === null) return <span className="text-muted">{t.noAnswer}</span>;
+  if (choice === null) return <span className="border-[2px] border-dashed border-line/50 px-2 py-0.5 text-muted">{t.noAnswer}</span>;
   return choice === round.correct ? (
-    <span className="inline-flex items-center gap-1 text-primary">
-      <Check className="h-4 w-4" aria-hidden="true" />
+    <span className="inline-flex items-center gap-1 bg-box-3 px-2 py-0.5 text-on-box-3 tabular-nums">
+      <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
       {fill(t.right, { n: points })}
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 text-mark">
-      <X className="h-4 w-4" aria-hidden="true" />
+    <span className="inline-flex items-center gap-1 bg-box-1 px-2 py-0.5 text-on-box">
+      <X className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
       {t.wrong}
     </span>
+  );
+}
+
+// A name over a big score, for the result's scoreboard.
+function BigScore({ name, score, alignEnd = false }: { name: string; score: number; alignEnd?: boolean }) {
+  return (
+    <div className={`min-w-0 ${alignEnd ? "text-right" : ""}`}>
+      <p className="truncate text-sm font-black sm:text-lg">@{name}</p>
+      <p className="font-display text-4xl leading-none font-black tabular-nums sm:text-6xl">{score}</p>
+    </div>
+  );
+}
+
+// Both players as tilted cards (their initial, as on the Duels list), a crown on the winner's
+// and a sky burst behind them for a win. A draw crowns no one.
+function Players({ me, them, winner }: { me: string; them: string; winner: DuelState["winner"] }) {
+  const card = (name: string, crowned: boolean, tilt: string) => (
+    <div className={`relative flex h-32 w-28 flex-col items-center justify-center gap-2 border-[3px] border-line bg-raised shadow-brutal sm:h-36 sm:w-32 ${tilt}`}>
+      {crowned && (
+        <svg aria-hidden="true" viewBox="0 0 24 16" className="absolute -top-7 left-1/2 h-8 w-12 -translate-x-1/2" strokeLinejoin="round">
+          <path d="M2 14 4 3l5 5 3-7 3 7 5-5 2 11Z" className="fill-box-2 stroke-line" strokeWidth={2} />
+        </svg>
+      )}
+      <span aria-hidden="true" className={`flex h-14 w-14 items-center justify-center border-[3px] border-line text-3xl font-black text-on-box ${avatarTone(name)}`}>
+        {name.slice(0, 1).toUpperCase()}
+      </span>
+      <span className="max-w-full truncate px-2 text-sm font-black">@{name}</span>
+    </div>
+  );
+  return (
+    <div className="relative flex items-center justify-center gap-4 justify-self-center px-4 py-6">
+      {winner === "me" && (
+        <svg aria-hidden="true" viewBox="0 0 100 100" className="absolute -inset-10 m-auto h-[calc(100%+5rem)] w-[calc(100%+5rem)]">
+          <path d="M50 2 58 30 88 12 72 40 98 50 72 60 88 88 58 70 50 98 42 70 12 88 28 60 2 50 28 40 12 12 42 30Z" className="fill-box-4" />
+        </svg>
+      )}
+      <div className="relative">{card(me, winner === "me", "-rotate-6")}</div>
+      <div className="relative">{card(them, winner === "them", "rotate-6")}</div>
+    </div>
   );
 }

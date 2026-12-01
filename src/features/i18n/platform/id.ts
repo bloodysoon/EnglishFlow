@@ -839,6 +839,7 @@ export const id: PlatformDictionary = {
   },
   duels: {
     title: "Duel",
+    resultTitle: "Hasil duel",
     lead: "Tantang teman: 10 kata, masing-masing 7 detik. Yang benar dan cepat menang.",
     newTitle: "Duel baru",
     newHint: "Temanmu langsung melihat tantangan dan punya 5 menit untuk menerimanya.",
@@ -865,6 +866,8 @@ export const id: PlatformDictionary = {
     waitingFor: "Menunggu @{name} menerima…",
     gone: "Tantangan ini sudah tidak berlaku.",
     closed: { declined: "@{name} menolak duel.", cancelled: "Duel dibatalkan.", expired: "Tidak ada yang menerima tepat waktu." },
+    closedHint: "Undangan ini sudah tidak aktif. Duel tidak akan berlangsung.",
+    invitedAt: "Diundang",
     round: "Ronde {n} dari {total}",
     lastRound: "Ronde terakhir: poin ganda!",
     getReady: "Bersiap…",

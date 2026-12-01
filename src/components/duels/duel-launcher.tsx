@@ -79,7 +79,7 @@ export function DuelLauncher({
         choices={LEAGUES.map((l) => ({ value: l, label: t.leagues[l], hint: LEAGUE_LEVELS[l] }))}
       />
 
-      <Button type="submit" aria-disabled={busy || undefined}>
+      <Button type="submit" size="lg" aria-disabled={busy || undefined} className="w-full sm:w-auto sm:min-w-64">
         {busy ? t.challenging : t.challenge}
       </Button>
       {error && (
@@ -98,6 +98,7 @@ export function DuelInviteActions({
   t,
   common,
   onDone,
+  prominent = false,
 }: {
   duelId: string;
   // I sent it: only "Cancel".
@@ -105,6 +106,8 @@ export function DuelInviteActions({
   t: Labels;
   common: PlatformDictionary["common"];
   onDone?: () => void;
+  // The duel's own page: large buttons, Cancel in the main colour (the list keeps the small ones).
+  prominent?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -128,17 +131,17 @@ export function DuelInviteActions({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className={`flex flex-wrap items-center ${prominent ? "gap-3" : "gap-2"}`}>
       {mine ? (
-        <Button size="sm" variant="secondary" aria-disabled={busy || undefined} onClick={() => run("cancel")}>
+        <Button size={prominent ? "lg" : "sm"} variant={prominent ? "primary" : "secondary"} className={prominent ? "min-w-48" : ""} aria-disabled={busy || undefined} onClick={() => run("cancel")}>
           {t.cancel}
         </Button>
       ) : (
         <>
-          <Button size="sm" aria-disabled={busy || undefined} onClick={() => run("accept")}>
+          <Button size={prominent ? "lg" : "sm"} aria-disabled={busy || undefined} onClick={() => run("accept")}>
             {t.accept}
           </Button>
-          <Button size="sm" variant="secondary" aria-disabled={busy || undefined} onClick={() => run("decline")}>
+          <Button size={prominent ? "lg" : "sm"} variant="secondary" aria-disabled={busy || undefined} onClick={() => run("decline")}>
             {t.decline}
           </Button>
         </>

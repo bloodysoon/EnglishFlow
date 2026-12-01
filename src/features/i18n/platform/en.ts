@@ -851,6 +851,7 @@ export const en = {
   },
   duels: {
     title: "Duels",
+    resultTitle: "Duel result",
     lead: "Challenge a friend: 10 words, 7 seconds each. Right and fast wins.",
     newTitle: "New duel",
     newHint: "Your friend sees the invite live and has 5 minutes to accept.",
@@ -877,6 +878,8 @@ export const en = {
     waitingFor: "Waiting for @{name} to accept…",
     gone: "This invite is no longer open.",
     closed: { declined: "@{name} declined the duel.", cancelled: "The duel was cancelled.", expired: "Nobody accepted in time." },
+    closedHint: "The invitation is no longer active. The duel will not take place.",
+    invitedAt: "Invited",
     round: "Round {n} of {total}",
     lastRound: "Last round: double points!",
     getReady: "Get ready…",
