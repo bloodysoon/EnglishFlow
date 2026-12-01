@@ -38,6 +38,9 @@ export const en: AuthDictionary = {
     haveAccount: "Already have an account?",
     logInLink: "Log in",
     retryEnded: "You can try again now.",
+    continueWithApple: "Continue with Apple",
+    redirecting: "Opening Apple…",
+    or: "or",
   },
 
   success: {
@@ -61,6 +64,7 @@ export const en: AuthDictionary = {
       "That confirmation link is incomplete. Open the latest link from your email, or log in if you've already confirmed.",
     confirmation_failed:
       "That confirmation link has expired or was already used. Try logging in, or register again to get a new link.",
+    oauth_failed: "Apple sign-in was cancelled or didn't finish. Please try again.",
     unexpected: "Something went wrong. Please try again.",
   },
 };

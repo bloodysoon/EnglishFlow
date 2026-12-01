@@ -13,6 +13,13 @@ export async function GET(request: NextRequest) {
   const loginWithError = (error: string) =>
     new URL(`${localePath(locale, "login")}?error=${error}`, origin);
 
+  // The provider (Apple) said no: cancelled, or a configuration problem.
+  // Supabase puts error / error_description on the redirect; only the code is shown.
+  if (searchParams.get("error")) {
+    console.error("[Auth] OAuth callback error", { error: searchParams.get("error"), code: searchParams.get("error_code") });
+    return NextResponse.redirect(loginWithError("oauth_failed"));
+  }
+
   if (!code) {
     return NextResponse.redirect(loginWithError("invalid_callback"));
   }

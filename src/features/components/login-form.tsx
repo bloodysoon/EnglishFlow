@@ -7,6 +7,7 @@ import { loginAction } from "@/features/auth/actions/login.action";
 import type { AuthErrorCode, CallbackErrorCode } from "@/features/auth/errors";
 import type { AuthDictionary } from "@/features/i18n/auth";
 import { localePath, type Locale } from "@/features/i18n/locales";
+import { AppleButton } from "@/components/auth/apple-button";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -68,6 +69,8 @@ export function LoginForm({ locale, dict, initialError = null }: LoginFormProps)
       onSubmit={handleSubmit}
       className="flex w-full max-w-md flex-col gap-5 border-[3px] border-line bg-raised p-5 text-fg shadow-brutal sm:p-8"
     >
+      <AppleButton locale={locale} dict={dict} />
+
       {/* Email */}
       <div>
         <Label htmlFor="email">{form.email}</Label>

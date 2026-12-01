@@ -3,6 +3,7 @@
 import { registerAction } from "@/features/auth/actions/register.action";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { AppleButton } from "@/components/auth/apple-button";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -127,6 +128,8 @@ export function RegisterForm({ locale, dict }: RegisterFormProps) {
       onSubmit={handleSubmit}
       className="flex w-full max-w-md flex-col gap-5 border-[3px] border-line bg-raised p-5 text-fg shadow-brutal sm:p-8"
     >
+      <AppleButton locale={locale} dict={dict} />
+
       <div>
         <Label htmlFor="email">{form.email}</Label>
         <Input

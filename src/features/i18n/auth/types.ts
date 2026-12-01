@@ -36,6 +36,9 @@ export type AuthDictionary = {
     haveAccount: string;
     logInLink: string;
     retryEnded: string;
+    continueWithApple: string;
+    redirecting: string;
+    or: string;
   };
 
   success: {

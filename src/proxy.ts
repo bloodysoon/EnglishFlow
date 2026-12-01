@@ -7,6 +7,14 @@ export async function proxy(request: NextRequest) {
   // English public pages ("/", "/login", "/register") follow the visitor's
   // language: their saved choice, else their browser's.
   if (request.method === "GET" || request.method === "HEAD") {
+    // Supabase sends confirmation links to the Site URL (with ?code=) when
+    // emailRedirectTo is not in its Redirect URLs: finish the sign-in anyway.
+    if (request.nextUrl.searchParams.has("code") && request.nextUrl.pathname !== "/auth/callback") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/auth/callback";
+      return NextResponse.redirect(url);
+    }
+
     const locale = preferredLocale(
       request.cookies.get(LOCALE_COOKIE)?.value,
       request.headers.get("accept-language"),

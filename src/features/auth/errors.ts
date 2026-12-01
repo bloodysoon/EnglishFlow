@@ -15,10 +15,12 @@ export const AUTH_ERROR_CODES = [
   // email confirmation link (/auth/callback)
   "invalid_callback",
   "confirmation_failed",
+  // Sign in with Apple: cancelled, or the provider refused
+  "oauth_failed",
   // anything else
   "unexpected",
 ] as const;
 
 export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[number];
 
-export type CallbackErrorCode = Extract<AuthErrorCode, "invalid_callback" | "confirmation_failed">;
+export type CallbackErrorCode = Extract<AuthErrorCode, "invalid_callback" | "confirmation_failed" | "oauth_failed">;

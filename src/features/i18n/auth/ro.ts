@@ -38,6 +38,9 @@ export const ro: AuthDictionary = {
     haveAccount: "Ai deja cont?",
     logInLink: "Intră",
     retryEnded: "Poți încerca din nou.",
+    continueWithApple: "Continuă cu Apple",
+    redirecting: "Se deschide Apple…",
+    or: "sau",
   },
 
   success: {
@@ -61,6 +64,7 @@ export const ro: AuthDictionary = {
       "Linkul de confirmare este incomplet. Deschide ultimul link din email sau intră dacă ți-ai confirmat deja adresa.",
     confirmation_failed:
       "Linkul de confirmare a expirat sau a fost deja folosit. Încearcă să intri sau înregistrează-te din nou pentru un link nou.",
+    oauth_failed: "Autentificarea cu Apple a fost anulată sau nu s-a finalizat. Încearcă din nou.",
     unexpected: "Ceva n-a mers. Încearcă din nou.",
   },
 };
