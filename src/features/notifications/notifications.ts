@@ -60,6 +60,17 @@ export function earnedNotices(
   return [...levels, ...badges, ...topics, ...months, ...milestones];
 }
 
+// What notification_prefs says was shown on any device; null when nothing was recorded yet.
+export function readSeenKeys(prefs: unknown): string[] | null {
+  const seen = (prefs as { seen?: unknown } | null)?.seen;
+  return Array.isArray(seen) ? seen.filter((k) => typeof k === "string") : null;
+}
+
+// Seen here or on another device.
+export function mergeSeen(local: string[] | null, account: string[] | null): string[] | null {
+  return local || account ? [...new Set([...(local ?? []), ...(account ?? [])])] : null;
+}
+
 // The ones not seen yet. With no record at all (first visit, new device)
 // everything already earned counts as seen, so the bell starts quiet.
 export function unseenNotices(notices: AchievementNotice[], seen: string[] | null): AchievementNotice[] {

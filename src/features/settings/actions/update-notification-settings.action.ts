@@ -20,10 +20,14 @@ export async function updateNotificationSettingsAction(input: unknown): Promise<
     } = await supabase.auth.getUser();
     if (!user) return { success: false, error: "not_signed_in" };
 
+    // The other keys kept here (what the bell has shown) stay.
+    const stored = await supabase.from("profiles").select("notification_prefs").eq("id", user.id).maybeSingle();
+    if (stored.error) return { success: false, error: "unexpected" };
+
     // RLS limits this to the learner's own row.
     const { data, error } = await supabase
       .from("profiles")
-      .update({ notification_prefs: parsed.data, updated_at: new Date().toISOString() })
+      .update({ notification_prefs: { ...stored.data?.notification_prefs, ...parsed.data }, updated_at: new Date().toISOString() })
       .eq("id", user.id)
       .select("id");
 

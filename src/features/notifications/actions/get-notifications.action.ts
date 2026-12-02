@@ -4,11 +4,11 @@ import { getMyAchievements } from "@/features/achievements/queries";
 import { getFriends } from "@/features/friends/queries";
 import { dateLocale, getPlatformI18n } from "@/features/i18n/platform";
 import { utcDay } from "@/features/learning/stats";
-import { getNotificationPrefs } from "@/features/settings/profile";
+import { readNotificationPrefs } from "@/features/settings/schemas";
 import { logSupabaseError } from "@/lib/supabase/log-error";
 import { createClient } from "@/lib/supabase/server";
 import { monthlyChallenges } from "@/features/rewards/challenges";
-import { earnedNotices, NOTICE_SETTING, type AchievementNotice, type DueWord } from "../notifications";
+import { earnedNotices, NOTICE_SETTING, readSeenKeys, type AchievementNotice, type DueWord } from "../notifications";
 
 const DUE_LIMIT = 50;
 
@@ -18,6 +18,8 @@ export type Notifications = {
   dueCount: number;
   // null when both badges and milestones are switched off.
   achievements: AchievementNotice[] | null;
+  // Keys of the notices already shown on any device; null when none were recorded yet.
+  seen: string[] | null;
   // Usernames of people waiting for my answer, newest first.
   friendRequests: string[];
 };
@@ -32,7 +34,9 @@ export async function getNotificationsAction(): Promise<
   if (!user) return { success: false, error: "not_signed_in" };
 
   try {
-    const prefs = await getNotificationPrefs(supabase, user.id);
+    // One read; with none saved yet (or a failed read) everything is on.
+    const saved = await supabase.from("profiles").select("notification_prefs").eq("id", user.id).maybeSingle();
+    const prefs = readNotificationPrefs(saved.data?.notification_prefs);
     const wantsAchievements = prefs.badges || prefs.milestones;
 
     // Only the work the learner asked for: achievements need several queries.
@@ -77,6 +81,7 @@ export async function getNotificationsAction(): Promise<
         due: rows.map((row) => ({ lemma: row.words.lemma, box: Number(row.box) })),
         dueCount: due?.count ?? rows.length,
         achievements,
+        seen: readSeenKeys(saved.data?.notification_prefs),
         friendRequests: friends.filter((f) => f.kind === "incoming").map((f) => f.username),
       },
     };

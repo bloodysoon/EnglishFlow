@@ -10,11 +10,12 @@ import { fill, type Locale } from "@/features/i18n/locales";
 import type { PlatformDictionary } from "@/features/i18n/platform";
 import { plural } from "@/features/i18n/plural";
 import { getNotificationsAction, type Notifications } from "@/features/notifications/actions/get-notifications.action";
-import { unseenNotices, type AchievementNotice, type NoticeKind } from "@/features/notifications/notifications";
+import { markSeenAction } from "@/features/notifications/actions/mark-seen.action";
+import { mergeSeen, unseenNotices, type AchievementNotice, type NoticeKind } from "@/features/notifications/notifications";
 import { TIME_ZONE_COOKIE } from "@/lib/timezone";
 
-// shortcut: "seen" lives in this browser only, so another device shows the
-// same achievements once more; move it to profiles if that bothers anyone.
+// What was shown is kept on the account (mark-seen.action) and, in case that
+// fails, in this browser.
 const seenKey = (userId: string) => `ef-seen-achievements:${userId}`;
 
 function readSeen(userId: string): string[] | null {
@@ -24,6 +25,11 @@ function readSeen(userId: string): string[] | null {
   } catch {
     return null;
   }
+}
+
+function markSeen(userId: string, keys: string[]) {
+  writeSeen(userId, keys);
+  markSeenAction(keys).catch(() => {}); // this browser still remembers, and sends them again on its next visit
 }
 
 // Adds to what was seen, so kinds switched off in settings are not forgotten.
@@ -88,13 +94,16 @@ export function NotificationBell({ labels, locale, onDueCount }: NotificationBel
       .then((result) => {
         if (!live) return;
         if (!result.success) return setFailed(true);
-        const { userId, achievements } = result.notifications;
+        const { userId, achievements, seen: account } = result.notifications;
         setFailed(false);
         setData(result.notifications);
         onDueCount?.(result.notifications.dueCount);
         if (!achievements) return setFresh([]);
-        const seen = readSeen(userId);
-        if (seen === null) writeSeen(userId, achievements.map((n) => n.key));
+        const local = readSeen(userId);
+        const seen = mergeSeen(local, account);
+        if (seen === null) markSeen(userId, achievements.map((n) => n.key));
+        // Shown in this browser before the account kept track.
+        else if (local?.some((key) => !account?.includes(key))) markSeen(userId, local);
         setFresh(unseenNotices(achievements, seen));
       })
       .catch(() => live && setFailed(true));
@@ -103,17 +112,19 @@ export function NotificationBell({ labels, locale, onDueCount }: NotificationBel
     };
   }, [pathname, onDueCount]);
 
-  // Closing the panel marks the achievements in it as seen.
+  // Opening the panel marks the achievements in it as seen; they leave the list when it closes.
+  const openPanel = () => {
+    setOpen(true);
+    if (data?.achievements && fresh.length > 0) markSeen(data.userId, data.achievements.map((n) => n.key));
+  };
+
   const close = useCallback(
     (refocus: boolean) => {
       setOpen(false);
-      if (data?.achievements && fresh.length > 0) {
-        writeSeen(data.userId, data.achievements.map((n) => n.key));
-        setFresh([]);
-      }
+      setFresh([]);
       if (refocus) buttonRef.current?.focus();
     },
-    [data, fresh.length],
+    [],
   );
 
   useEffect(() => {
@@ -144,7 +155,7 @@ export function NotificationBell({ labels, locale, onDueCount }: NotificationBel
         aria-label={count > 0 ? `${labels.label} (${count})` : labels.label}
         aria-expanded={open}
         aria-controls="notification-panel"
-        onClick={() => (open ? close(false) : setOpen(true))}
+        onClick={() => (open ? close(false) : openPanel())}
         className="relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center border-[2px] border-line bg-raised text-fg shadow-brutal-sm hover:bg-box-2 hover:text-on-box"
       >
         <Bell className="h-5 w-5" strokeWidth={2.5} aria-hidden="true" />
