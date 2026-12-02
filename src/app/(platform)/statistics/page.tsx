@@ -25,6 +25,7 @@ import { ChartTip, tipAlign, tipMark } from "@/components/statistics/chart-tip";
 import { StackedBar, type BarPart } from "@/components/statistics/stacked-bar";
 import { buttonClasses } from "@/components/ui/button";
 import { riseStyle } from "@/components/ui/rise";
+import { PageTitle } from "@/components/ui/page-title";
 import { fill, type Locale } from "@/features/i18n/locales";
 import { dateLocale, getPlatformI18n } from "@/features/i18n/platform";
 import { plural } from "@/features/i18n/plural";
@@ -48,6 +49,7 @@ import {
   reviewsTrend,
   weekdayTotals,
 } from "@/features/learning/statistics";
+import { FREEZE_EVERY, freezesEarned } from "@/features/rewards/levels";
 import { createClient } from "@/lib/supabase/server";
 import { addDays } from "@/features/learning/stats";
 import { LEITNER_BOXES } from "@/features/leitner/boxes";
@@ -151,14 +153,10 @@ export default async function StatisticsPage() {
 
   const header = (
     <header
-      className="rise space-y-3 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-5 lg:space-y-0"
+      className="rise"
       style={riseStyle(0)}
     >
-      <h1 className="text-3xl font-black tracking-tight uppercase sm:text-4xl">
-        {s.title}
-        <span className="text-primary">.</span>
-      </h1>
-      <p className="max-w-xl font-semibold text-muted">{s.lead}</p>
+      <PageTitle>{s.title}</PageTitle>
     </header>
   );
 
@@ -182,6 +180,9 @@ export default async function StatisticsPage() {
   const fullDate = (day: string) =>
     formatDay(locale, day, { day: "numeric", month: "short", year: "numeric" });
 
+  const inv = t.inventory;
+  const freezes = freezesEarned(overview.level.level);
+  const freezesLeft = Math.max(0, freezes - overview.frozenDays.length);
   const longest = longestStreak(days.map((d) => d.day));
   const learningDays = summary.firstDay
     ? daysBetween(summary.firstDay, today) + 1
@@ -235,6 +236,18 @@ export default async function StatisticsPage() {
           <StatCard
             label={s.currentStreak}
             value={plural(locale, overview.streak, t.dashboard.days)}
+            hint={
+              <>
+                {freezes === 0
+                  ? fill(inv.freezesNone, { level: FREEZE_EVERY })
+                  : `${plural(locale, freezesLeft, t.rewards.freezesLeft)} (${fill(inv.owned, { n: freezesLeft, total: freezes })}). ${
+                      overview.frozenDays.length > 0
+                        ? fill(inv.frozenOn, { days: overview.frozenDays.map(shortDate).join(", ") })
+                        : inv.notUsed
+                    }`}
+                <span className="mt-1 block">{fill(t.rewards.freezeHint, { every: FREEZE_EVERY })}</span>
+              </>
+            }
             icon={<Flame className="h-6 w-6" aria-hidden="true" />}
             tone="bg-box-2 text-on-box"
           />

@@ -39,7 +39,7 @@ export async function getAchievementsAndPublish(supabase: SupabaseClient, userId
     // The page still works with a stale snapshot.
     if (error) logSupabaseError("[Profile] Saving the public snapshot failed", error);
   }
-  return { ...data, publicStats: stats };
+  return { ...data, publicStats: stats, equipped };
 }
 
 // Anyone may read a public profile; null when it is missing or private.

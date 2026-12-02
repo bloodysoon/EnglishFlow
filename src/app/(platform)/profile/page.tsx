@@ -1,19 +1,29 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight } from "lucide-react";
+import { Award, BookOpen, Flame, Pencil, SlidersHorizontal, Square, Trophy } from "lucide-react";
 
-import { badgeNameOf, ProfileCard } from "@/components/profile/profile-card";
+import { medalStyles } from "@/components/achievements/medals";
+import { badgeNameOf } from "@/components/achievements/badge-text";
+import { EquipForm } from "@/components/profile/equip-form";
+import { DialogButton, FormDialog } from "@/components/profile/form-dialog";
+import { achievementCount, BadgeTiles, Milestones, profileCard, ProfileHero, profileLink, profileTile } from "@/components/profile/profile-card";
 import { ProfileForm } from "@/components/profile/profile-form";
 import { ShowcasePicker } from "@/components/profile/showcase-picker";
-import { SettingsSection } from "@/components/settings/settings-section";
+import { buttonClasses } from "@/components/ui/button";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { riseStyle } from "@/components/ui/rise";
+import { PageTitle } from "@/components/ui/page-title";
 import { CATALOG_BADGES } from "@/features/achievements/catalog";
 import { fill } from "@/features/i18n/locales";
-import { getPlatformI18n } from "@/features/i18n/platform";
+import { dateLocale, getPlatformI18n } from "@/features/i18n/platform";
+import { LEITNER_BOXES } from "@/features/leitner/boxes";
 import { SHOWCASE_MAX } from "@/features/profile/profile";
 import { getAchievementsAndPublish, getMyProfile } from "@/features/profile/queries";
+import { resolveEquipped } from "@/features/rewards/levels";
 import { createClient } from "@/lib/supabase/server";
+
+// Choosing a title and frame is hidden for now; set to true to show it again (nothing else changes).
+const SHOW_CUSTOMIZE = false;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getPlatformI18n();
@@ -27,58 +37,156 @@ export default async function ProfilePage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [profile, { publicStats: stats, overview }, { locale, t }] = await Promise.all([
+  const [profile, { publicStats: stats, overview, equipped }, { locale, t }] = await Promise.all([
     getMyProfile(supabase, user.id),
     getAchievementsAndPublish(supabase, user.id),
     getPlatformI18n(),
   ]);
   const p = t.profile;
+  const a = t.achievements;
+  const inv = t.inventory;
+  const n = (v: number) => v.toLocaleString(dateLocale(locale));
+  const { level } = overview;
+  const { title, frame } = resolveEquipped(equipped, level.level);
+  const frameName = frame ? a.medals[frame] : inv.frameNone;
+  const wordsLearning = LEITNER_BOXES.filter(({ box }) => box < LEITNER_BOXES.length).reduce(
+    (sum, { box }) => sum + (overview.perBox[box] ?? 0),
+    0,
+  );
+  const numbers = [
+    { Icon: Flame, value: overview.streak, label: t.friends.statStreak },
+    { Icon: Trophy, value: achievementCount(stats), label: t.friends.statAchievements },
+    { Icon: BookOpen, value: wordsLearning, label: p.wordsLearning },
+  ];
+  const dot = <span className="text-primary">.</span>;
 
   return (
-    <div className="space-y-10">
-      <header className="rise space-y-3 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-5 lg:space-y-0" style={riseStyle(0)}>
-        <h1 className="text-3xl font-black tracking-tight uppercase sm:text-4xl">
-          {p.title}
-          <span className="text-primary">.</span>
-        </h1>
-        <p className="max-w-xl font-semibold text-muted">{p.lead}</p>
+    <div className="space-y-6">
+      <header className="rise" style={riseStyle(0)}>
+        <PageTitle>{p.title}</PageTitle>
       </header>
 
+      {/* Identity: avatar, name, title, level and the main numbers */}
       <div className="rise" style={riseStyle(1)}>
-        <ProfileCard username={profile.username} stats={stats} today={overview.today} locale={locale} t={t} />
-        <Link
-          href="/achievements"
-          className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm font-black uppercase underline decoration-[3px] underline-offset-4 hover:decoration-mark"
+        <ProfileHero
+          username={profile.username}
+          frame={frame}
+          title={title}
+          numbers={numbers}
+          locale={locale}
+          t={t}
+          actions={
+            <DialogButton dialogId="edit-profile" className={buttonClasses({ variant: "secondary", size: "sm" })}>
+              <Pencil className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+              {p.editProfile}
+            </DialogButton>
+          }
         >
-          {p.seeAll}
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
+          <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <span className="text-lg font-black uppercase">{fill(t.dashboard.level, { level: level.level })}</span>
+            <span className="text-sm font-bold text-muted tabular-nums">
+              {n(level.xpIntoLevel)} / {n(level.xpForNextLevel)} XP
+            </span>
+          </p>
+          <ProgressBar
+            label={t.dashboard.nextLevelProgress}
+            value={level.xpIntoLevel}
+            max={level.xpForNextLevel}
+            tone="bg-primary"
+            className="mt-2 h-6 border-[3px]"
+          />
+        </ProfileHero>
       </div>
 
-      <div className="rise" style={riseStyle(2)}>
-        <SettingsSection id="showcase" title={p.showcaseTitle} description={fill(p.showcaseHint, { n: SHOWCASE_MAX })}>
-          <ShowcasePicker
-            earned={stats.badges}
-            initial={profile.showcase}
-            t={p}
-            badgeNames={Object.fromEntries(stats.badges.map((id) => [id, badgeNameOf(id, t.achievements)]))}
-            badgeCategories={Object.fromEntries(stats.badges.map((id) => [id, CATALOG_BADGES.get(id)?.category ?? ""]))}
-            sessionEnded={t.common.sessionEnded}
-            unexpected={t.common.unexpected}
+      <div className={`grid gap-6 ${SHOW_CUSTOMIZE ? "xl:grid-cols-2" : ""}`}>
+        {SHOW_CUSTOMIZE && (
+          <section id="equipped" aria-labelledby="equipped-heading" className={`rise scroll-mt-24 ${profileCard}`} style={riseStyle(2)}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 id="equipped-heading" className="text-xl font-black uppercase sm:text-2xl">
+                  {inv.equipTitle}
+                  {dot}
+                </h2>
+                <p className="mt-1 text-sm font-semibold text-muted">{inv.equipDescription}</p>
+              </div>
+              <DialogButton dialogId="customize" className={buttonClasses({ variant: "secondary", size: "compact" })}>
+                <SlidersHorizontal className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+                {p.customize}
+              </DialogButton>
+            </div>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {[
+                { key: "title", Icon: Award, label: inv.kinds.title, value: t.rewards.titles[title], tone: "bg-chip text-on-box" },
+                { key: "frame", Icon: Square, label: inv.kinds.frame, value: frameName, tone: frame ? medalStyles[frame] : "bg-canvas text-muted" },
+              ].map(({ key, Icon, label, value, tone }) => (
+                <div key={key} className={`flex min-w-0 items-center gap-3 p-3 ${profileTile}`}>
+                  <span className={`flex h-12 w-12 shrink-0 items-center justify-center border-[2px] border-line ${tone}`}>
+                    <Icon className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-black text-muted uppercase">{label}</span>
+                    <span className="block text-base leading-tight font-black wrap-break-word 2xl:text-lg">{value}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <div className="rise" style={riseStyle(3)}>
+          <BadgeTiles
+            ids={stats.badges}
+            pinned={profile.showcase}
+            empty={p.noBadges}
+            t={t}
+            action={
+              stats.badges.length > 0 && (
+                <DialogButton dialogId="edit-pinned" className={profileLink}>
+                  {p.edit}
+                </DialogButton>
+              )
+            }
           />
-        </SettingsSection>
+        </div>
       </div>
 
-      <div className="rise" style={riseStyle(3)}>
-        <SettingsSection id="public-profile" title={p.shareTitle} description={p.shareDescription}>
-          <ProfileForm
-            initial={profile}
-            t={p}
-            sessionEnded={t.common.sessionEnded}
-            unexpected={t.common.unexpected}
-          />
-        </SettingsSection>
+      <div className="rise" style={riseStyle(4)}>
+        <Milestones stats={stats} locale={locale} t={t} />
       </div>
+
+      <FormDialog id="edit-profile" top title={p.editProfile} subtitle={p.shareDescription} closeLabel={a.close}>
+        <ProfileForm initial={profile} t={p} sessionEnded={t.common.sessionEnded} unexpected={t.common.unexpected} />
+      </FormDialog>
+
+      {SHOW_CUSTOMIZE && (
+        <FormDialog id="customize" title={p.customizeTitle} subtitle={inv.equipDescription} closeLabel={a.close}>
+          <EquipForm
+            initial={equipped}
+            level={level.level}
+            username={profile.username}
+            labels={{
+              profile: p,
+              inventory: inv,
+              rewards: t.rewards,
+              medals: a.medals,
+              sessionEnded: t.common.sessionEnded,
+              unexpected: t.common.unexpected,
+            }}
+          />
+        </FormDialog>
+      )}
+
+      <FormDialog id="edit-pinned" title={p.showcaseTitle} subtitle={fill(p.showcaseHint, { n: SHOWCASE_MAX })} closeLabel={a.close}>
+        <ShowcasePicker
+          earned={stats.badges}
+          initial={profile.showcase}
+          t={p}
+          badgeNames={Object.fromEntries(stats.badges.map((id) => [id, badgeNameOf(id, a)]))}
+          badgeCategories={Object.fromEntries(stats.badges.map((id) => [id, CATALOG_BADGES.get(id)?.category ?? ""]))}
+          sessionEnded={t.common.sessionEnded}
+          unexpected={t.common.unexpected}
+        />
+      </FormDialog>
     </div>
   );
 }

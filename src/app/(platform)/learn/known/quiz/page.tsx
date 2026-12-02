@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import { BackLink } from "@/components/learn/back-link";
 import { KnownQuiz } from "@/components/learn/known-quiz";
+import { PageTitle } from "@/components/ui/page-title";
 import { getPlatformI18n } from "@/features/i18n/platform";
 import { pickKnownWords } from "@/features/learning/queries";
 import { getLearningSettings } from "@/features/settings/profile";
@@ -25,11 +25,7 @@ export default async function KnownQuizPage({ searchParams }: PageProps<"/learn/
   return (
     <div className="space-y-8">
       <header className="flex items-start justify-between gap-3">
-        <h1 className="text-3xl font-black tracking-tight uppercase sm:text-4xl">
-          {t.quiz.title}
-          <span className="text-primary">.</span>
-        </h1>
-        <BackLink href="/learn/known" label={t.quiz.back} />
+        <PageTitle parent={{ href: "/learn/known", label: t.known.title }}>{t.quiz.title}</PageTitle>
       </header>
       {/* Each round is its own URL, so "Another quiz" starts fresh with new words. */}
       <KnownQuiz

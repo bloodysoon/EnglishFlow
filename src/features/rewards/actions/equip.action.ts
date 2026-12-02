@@ -40,7 +40,6 @@ export async function equipAction(input: unknown): Promise<Result> {
     }
 
     // The profile re-renders and refreshes its public snapshot.
-    revalidatePath("/inventory");
     revalidatePath("/profile");
     return { success: true };
   } catch {

@@ -7,6 +7,7 @@ import { LEARN_HIDDEN_COOKIE, parseHiddenPanels } from "@/features/learning/lear
 import { LearnTour } from "@/components/learn/learn-tour";
 import { WordTriage } from "@/components/learn/word-triage";
 import { riseStyle } from "@/components/ui/rise";
+import { PageTitle } from "@/components/ui/page-title";
 import { parseCardFilters } from "@/features/dictionary/topics";
 import { plural } from "@/features/i18n/plural";
 import { getLearningOverview, getTopicsInUse, pickDictionaryCards, type TriageCard } from "@/features/learning/queries";
@@ -62,10 +63,7 @@ export default async function LearnPage({ searchParams }: PageProps<"/learn/new-
             relative z-20: the filter panel opens from the header's left edge, over the panels below. */}
         <header className="rise relative z-20 flex flex-wrap items-center justify-between gap-x-1.5 gap-y-3 sm:gap-3" style={riseStyle(0)}>
           <div className="flex items-center gap-1 sm:gap-3">
-            <h1 className="text-2xl font-black tracking-tight uppercase sm:text-4xl">
-              {l.title}
-              <span className="text-primary">.</span>
-            </h1>
+            <PageTitle size="text-2xl sm:text-4xl">{l.title}</PageTitle>
             <CardFilterMenu
               filters={filters}
               topicsInUse={topicsInUse}

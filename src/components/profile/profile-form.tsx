@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { DialogForm, type FormStatus } from "@/components/profile/form-dialog";
 import { Input, Label } from "@/components/ui/input";
 import type { PlatformDictionary } from "@/features/i18n/platform";
 import { updateProfileAction } from "@/features/profile/actions/update-profile.action";
@@ -21,11 +21,12 @@ export function ProfileForm({
   unexpected: string;
 }) {
   const ERRORS = { invalid_data: t.invalidUsername, taken: t.taken, not_signed_in: sessionEnded, unexpected };
-  const [saved, setSaved] = useState(initial);
+  // Refreshed by the save itself (revalidatePath in the action).
+  const saved = initial;
   const [username, setUsername] = useState(initial.username ?? "");
   const [isPublic, setIsPublic] = useState(initial.isPublic);
   const [isSaving, setIsSaving] = useState(false);
-  const [status, setStatus] = useState<{ kind: "saved" } | { kind: "error"; message: string } | null>(null);
+  const [status, setStatus] = useState<FormStatus>(null);
 
   const valid = usernameSchema.safeParse(username).success;
   const changed = username.trim().toLowerCase() !== (saved.username ?? "") || isPublic !== saved.isPublic;
@@ -45,7 +46,6 @@ export function ProfileForm({
       const result = await updateProfileAction(next);
       if (result.success) {
         setUsername(result.username);
-        setSaved({ username: result.username, isPublic });
         setStatus({ kind: "saved" });
       } else {
         setStatus({ kind: "error", message: ERRORS[result.error] });
@@ -58,7 +58,7 @@ export function ProfileForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <DialogForm onSubmit={handleSubmit} isSaving={isSaving} changed={changed} status={status} labels={t}>
       <div className="max-w-sm">
         <Label htmlFor="username">{t.username}</Label>
         <div className="flex items-stretch">
@@ -85,7 +85,7 @@ export function ProfileForm({
         </p>
       </div>
 
-      <label className="flex max-w-xl cursor-pointer items-start gap-3 font-semibold">
+      <label className="mt-5 flex max-w-xl cursor-pointer items-start gap-3 font-semibold">
         <input
           type="checkbox"
           checked={isPublic}
@@ -101,18 +101,9 @@ export function ProfileForm({
         </span>
       </label>
 
-      <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={isSaving || !changed}>
-          {isSaving ? t.saving : t.save}
-        </Button>
-        <p role="status" className="text-sm font-bold">
-          {status?.kind === "saved" && t.saved}
-          {status?.kind === "error" && <span className="text-mark">{status.message}</span>}
-        </p>
-      </div>
 
       {saved.isPublic && saved.username && (
-        <p className="text-sm font-semibold">
+        <p className="mt-5 text-sm font-semibold">
           {t.yourLink}{" "}
           <Link
             href={`/u/${saved.username}`}
@@ -122,6 +113,6 @@ export function ProfileForm({
           </Link>
         </p>
       )}
-    </form>
+    </DialogForm>
   );
 }

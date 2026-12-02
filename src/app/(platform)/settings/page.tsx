@@ -12,6 +12,7 @@ import { SettingsSection } from "@/components/settings/settings-section";
 import { TimeZoneSettings } from "@/components/settings/time-zone-settings";
 import { buttonClasses } from "@/components/ui/button";
 import { riseStyle } from "@/components/ui/rise";
+import { PageTitle } from "@/components/ui/page-title";
 import { logoutAction } from "@/features/auth/actions/logout.action";
 import { getAuthDictionary } from "@/features/i18n/auth";
 import { dateLocale, getPlatformI18n } from "@/features/i18n/platform";
@@ -63,11 +64,8 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-8">
-      <header className="rise lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-5 lg:space-y-0" style={riseStyle(0)}>
-        <h1 className="text-3xl font-black tracking-tight uppercase sm:text-4xl">
-          {s.title}<span className="text-primary">.</span>
-        </h1>
-        <p className="mt-2 font-semibold text-muted lg:mt-0">{s.lead}</p>
+      <header className="rise" style={riseStyle(0)}>
+        <PageTitle>{s.title}</PageTitle>
       </header>
 
       <div className="rise" style={riseStyle(1)}>

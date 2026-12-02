@@ -14,8 +14,8 @@ import {
   Zap,
 } from "lucide-react";
 
-import { LeitnerCrate } from "@/components/landing/leitner-crate";
 import { HardWordList } from "@/components/learn/hard-word-list";
+import { WordBox } from "@/components/learn/word-box";
 import { buttonClasses } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { riseStyle } from "@/components/ui/rise";
@@ -498,38 +498,25 @@ export default async function DashboardPage() {
               {d.seeAll}
             </Link>
           </div>
-          <ol className="grid grid-cols-5 gap-2 pb-3 sm:gap-4 sm:pb-5 lg:gap-6">
+          <ol className="@container/boxes -mx-2 mt-2 flex flex-wrap justify-center gap-y-3">
             {LEITNER_BOXES.map(({ box }) => {
               const count = perBox[box] ?? 0;
               return (
-                <li key={box} className="flex min-w-0 flex-col">
+                <li key={box} className="w-1/2 px-0.5 @min-[17rem]/boxes:w-1/3 @xl/boxes:w-1/5 @xl/boxes:px-1">
                   {/* Each box opens its words (the Boxes page, filtered to it) */}
                   <Link
                     href={`/learn/boxes?box=${box}`}
                     aria-label={`${fill(d.box, { box })}: ${count} · ${boxLabels[box]}`}
                     className="block transition-transform duration-200 hover:-translate-y-1 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-primary motion-reduce:transition-none"
                   >
-                    <LeitnerCrate
-                      box={box}
-                      className="flex-col items-center px-1 py-6 sm:py-10 lg:py-12"
-                      open={count > 0}
-                      // Words in the box peek out of its open mouth.
-                      inside={
-                        count > 0 && (
-                          <span className="absolute inset-x-0 bottom-[calc(100%-1rem)] mx-auto h-9 w-3/5 -rotate-3 border-2 border-line bg-raised shadow-brutal-sm" />
-                        )
-                      }
-                    >
-                      <span className="text-[10px] font-black tracking-wider uppercase sm:text-xs">
-                        {fill(d.box, { box })}
-                      </span>
-                      <span className="font-display text-3xl font-black sm:text-5xl lg:text-6xl">
+                    <WordBox box={box} count={count} fullest={Math.max(...LEITNER_BOXES.map((b) => perBox[b.box] ?? 0))}>
+                      <span className={`font-display leading-none font-black ${count > 999 ? "text-[18cqw]" : count > 99 ? "text-[23cqw]" : "text-[28cqw]"}`}>
                         {count}
                       </span>
-                      <span className="hidden text-center text-xs leading-tight font-bold sm:block">
+                      <span className="max-w-full text-[max(0.5625rem,7.5cqw)] leading-tight font-bold wrap-break-word">
                         {boxLabels[box]}
                       </span>
-                    </LeitnerCrate>
+                    </WordBox>
                   </Link>
                 </li>
               );

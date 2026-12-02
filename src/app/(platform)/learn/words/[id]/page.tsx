@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Calendar, Layers, Repeat } from "lucide-react";
 import { z } from "zod";
 
 import { leitnerBoxStyles } from "@/components/landing/leitner-box-styles";
-import { BackLink } from "@/components/learn/back-link";
 import { SentenceCheck } from "@/components/learn/sentence-check";
 import { WordExample, WordHead, WordTranslation } from "@/components/learn/word-card";
 import { riseStyle } from "@/components/ui/rise";
+import { PageTitle } from "@/components/ui/page-title";
 import { fill } from "@/features/i18n/locales";
 import { dateLocale, getPlatformI18n } from "@/features/i18n/platform";
 import { plural } from "@/features/i18n/plural";
@@ -66,29 +67,20 @@ export default async function WordPage({ params }: Props) {
         ? m.dueToday
         : day.format(new Date(`${word.dueOn}T00:00:00Z`));
   const facts = word.known
-    ? [[w.box, w.statusKnown]]
+    ? [{ label: w.box, value: w.statusKnown, Icon: Layers }]
     : [
-        [w.box, word.dueOn === null ? m.queue : card.box],
-        [w.nextReview, next],
-        [w.reviews, word.reviewCount],
+        { label: w.nextReview, value: next, Icon: Calendar },
+        { label: w.reviews, value: word.reviewCount, Icon: Repeat },
+        { label: w.box, value: word.dueOn === null ? m.queue : card.box, Icon: Layers },
       ];
-  const tones = {
-    added: "bg-box-2",
-    known: "bg-box-4",
-    remembered: "bg-primary",
-    forgot: "bg-box-1",
-    mastered: "bg-box-5",
-    practice: "bg-box-3",
-  };
+  // The Leitner box colour each kind of step wears.
+  const tones = { added: 2, known: 4, remembered: 4, forgot: 1, mastered: 5, practice: 3 };
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <div className="flex justify-end">
-        <BackLink href={word.known ? "/learn/known" : "/learn/words"} label={word.known ? t.learn.known : m.title} />
-      </div>
+      <PageTitle parent={{ href: word.known ? "/learn/known" : "/learn/words", label: word.known ? t.known.title : m.title }}>{card.lemma}</PageTitle>
 
       <section className="rise border-[3px] border-line bg-raised p-5 shadow-brutal sm:p-7" style={riseStyle(0)}>
-        <h1 className="sr-only">{card.lemma}</h1>
         <WordHead
           lemma={card.lemma}
           ipa={card.ipa}
@@ -99,93 +91,127 @@ export default async function WordPage({ params }: Props) {
         >
           {!word.known && word.dueOn !== null && (
             <span
-              className={`border-2 border-line px-2 py-0.5 text-xs font-black uppercase ${leitnerBoxStyles[card.box]}`}
+              className={`border-2 border-line px-3 py-1 text-sm font-black uppercase shadow-brutal-sm ${leitnerBoxStyles[card.box]}`}
             >
               {fill(m.box, { box: card.box })}
             </span>
           )}
-          {card.level && <span className="border-2 border-line px-2 py-0.5 text-xs font-black">{card.level}</span>}
+          {card.level && <span className="border-2 border-line px-3 py-1 text-sm font-black">{card.level}</span>}
         </WordHead>
 
-        <div className="mt-4">
-          <WordTranslation
-            translation={card.translations[language]}
-            language={language}
-            autoLabel={t.common.autoTranslation}
+        <div className="mt-4 grid gap-6 xl:grid-cols-[minmax(0,1fr)_23rem] xl:gap-8">
+          <div className="min-w-0">
+            <WordTranslation
+              translation={card.translations[language]}
+              language={language}
+              autoLabel={t.common.autoTranslation}
+            />
+            {definition && (
+              <p lang={card.definitions[language] ? language : "en"} className="mt-3 font-semibold">
+                {definition}
+              </p>
+            )}
+            {card.example && <WordExample example={card.example} lemma={card.lemma} label={t.triage.example} />}
+          </div>
+
+          {/* Phones and wide screens: one fact per row. In between: side by side under the word. */}
+          <dl className="border-t-2 border-line sm:grid sm:grid-cols-3 sm:gap-4 xl:-mt-10 xl:block xl:self-start xl:border-t-0 xl:border-l-2 xl:pl-8">
+            {facts.map(({ label, value, Icon }) => (
+              <div
+                key={label}
+                className="relative ml-18 flex min-h-18 flex-col-reverse justify-center border-line py-3 not-last:border-b-2 sm:border-b-0! xl:not-last:border-b-2!"
+              >
+                <dt className="text-sm font-semibold text-muted">{label}</dt>
+                <dd className="text-xl leading-tight font-black break-words">
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1/2 -left-18 flex h-12 w-12 -translate-y-1/2 items-center justify-center border-[3px] border-line bg-surface shadow-brutal-sm"
+                  >
+                    <Icon className="h-6 w-6" />
+                  </span>
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <div className="grid gap-6 sm:gap-8 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="rise min-w-0" style={riseStyle(1)}>
+          <SentenceCheck
+            wordId={card.wordId}
+            lemma={card.lemma}
+            history={history}
+            locale={locale}
+            dateTag={dateLocale(locale)}
+            t={t.sentenceCheck}
+            common={t.common}
           />
         </div>
-        {definition && (
-          <p lang={card.definitions[language] ? language : "en"} className="mt-3 font-semibold">
-            {definition}
-          </p>
-        )}
-        {card.example && <WordExample example={card.example} lemma={card.lemma} label={t.triage.example} />}
 
-        <dl className="mt-4 grid grid-cols-3 gap-3 border-t-[2px] border-line pt-4">
-          {facts.map(([label, value]) => (
-            <div key={label} className="flex flex-col-reverse">
-              <dt className="text-xs font-semibold text-muted sm:text-sm">{label}</dt>
-              <dd className="font-display text-xl font-black break-words">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <div className="rise" style={riseStyle(1)}>
-        <SentenceCheck
-          wordId={card.wordId}
-          lemma={card.lemma}
-          history={history}
-          locale={locale}
-          dateTag={dateLocale(locale)}
-          t={t.sentenceCheck}
-          common={t.common}
-        />
-      </div>
-
-      <section aria-labelledby="timeline-title" className="rise" style={riseStyle(2)}>
-        <h2 id="timeline-title" className="text-sm font-black tracking-widest uppercase">
-          {w.timeline}
-        </h2>
-        {/* Newest first; the line on the left ties the steps together. */}
-        <ol className="mt-4 ml-2 space-y-5 border-l-[3px] border-line">
-          {[...steps].reverse().map((step, i) => (
-            <li key={i} className="relative pl-6">
-              <span
-                aria-hidden="true"
-                className={`absolute top-1 -left-[9.5px] h-4 w-4 border-[2px] border-line ${tones[step.kind]}`}
-              />
-              <p className="font-black">
-                {w[step.kind]}
-                {step.xp > 0 && <span className="ml-2 font-display text-sm text-muted">+{step.xp} XP</span>}
-              </p>
-              {step.practice && (
-                <>
-                  <p lang="en" className="mt-1 font-semibold break-words">
-                    {step.practice.sentence}
-                  </p>
-                  <p className="text-sm font-semibold">
-                    {step.practice.tense && (
-                      <span lang="en">
-                        {step.practice.tenseOk ? "✓" : "✗"} {TENSE_INFO[step.practice.tense].name} ·{" "}
-                      </span>
+        <section aria-labelledby="timeline-title" className="rise @container min-w-0 border-[3px] border-line bg-raised p-5 shadow-brutal sm:p-7" style={riseStyle(2)}>
+          <h2 id="timeline-title" className="text-xl font-black uppercase sm:text-2xl">
+            {w.timeline}
+          </h2>
+          {/* Newest first; the line on the left ties the steps together. */}
+          <ol className="mt-4 ml-2 space-y-2 border-l-[3px] border-line py-1">
+            {[...steps].reverse().map((step, i) => {
+              const tone = leitnerBoxStyles[tones[step.kind]];
+              return (
+                <li key={i} className="relative pl-6">
+                  <span
+                    aria-hidden="true"
+                    className={`absolute top-1/2 -left-[9.5px] h-4 w-4 -translate-y-1/2 border-[2px] border-line ${tone}`}
+                  />
+                  <div className="flex min-h-14 overflow-hidden rounded-brutal border-2 border-line bg-surface">
+                    <span aria-hidden="true" className={`w-2 shrink-0 border-r-2 border-line ${tone}`} />
+                    <div className="flex min-w-0 flex-1 flex-col justify-center gap-x-4 gap-y-1 px-3 py-2 @md:flex-row @md:items-center @md:justify-between">
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-black">
+                          {w[step.kind]}
+                          {step.xp > 0 && (
+                            <span className={`font-display border-2 border-line px-2 text-xs leading-5 ${tone}`}>
+                              +{step.xp} XP
+                            </span>
+                          )}
+                        </p>
+                        {step.practice && (
+                      <>
+                        <p lang="en" className="mt-1 font-semibold break-words">
+                          {step.practice.sentence}
+                        </p>
+                        <p className="text-sm font-semibold">
+                          {step.practice.tense && (
+                            <span lang="en">
+                              {step.practice.tenseOk ? "✓" : "✗"} {TENSE_INFO[step.practice.tense].name} ·{" "}
+                            </span>
+                          )}
+                          {step.practice.issues.length === 0
+                            ? t.sentenceCheck.clean
+                            : plural(locale, step.practice.issues.length, t.sentenceCheck.mistakes)}
+                        </p>
+                      </>
                     )}
-                    {step.practice.issues.length === 0
-                      ? t.sentenceCheck.clean
-                      : plural(locale, step.practice.issues.length, t.sentenceCheck.mistakes)}
-                  </p>
-                </>
-              )}
-              {step.from !== undefined && step.to !== undefined && (
-                <p className="text-sm font-semibold">{fill(w.boxMove, { from: step.from, to: step.to })}</p>
-              )}
-              <time dateTime={step.at} className="text-sm font-semibold text-muted">
-                {moment.format(new Date(step.at))}
-              </time>
-            </li>
-          ))}
-        </ol>
-      </section>
+                    {step.from !== undefined && step.to !== undefined && (
+                      <p className="text-sm font-semibold">{fill(w.boxMove, { from: step.from, to: step.to })}</p>
+                    )}
+                      </div>
+                      <time
+                        dateTime={step.at}
+                        className="flex shrink-0 items-center gap-2 text-sm font-semibold text-muted @md:border-l-2 @md:border-muted/40 @md:pl-4"
+                      >
+                        <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="@md:min-w-32">{moment.format(new Date(step.at))}</span>
+                      </time>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      </div>
     </div>
   );
 }

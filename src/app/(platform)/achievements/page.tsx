@@ -2,47 +2,31 @@ import type { Metadata } from "next";
 import { CalendarCheck, Check, HelpCircle, Lock, Tags, Trophy, type LucideIcon } from "lucide-react";
 import { redirect } from "next/navigation";
 
+import { badgeValues } from "@/components/achievements/badge-text";
 import { CelebrateOnce } from "@/components/achievements/celebrate-once";
 import { DetailDialog } from "@/components/achievements/detail-dialog";
 import { badgeIcons, categoryIcons, trackIcons } from "@/components/achievements/icons";
+import { LevelRewards } from "@/components/achievements/level-rewards";
 import { medalStyles } from "@/components/achievements/medals";
 import { leitnerBoxStyles } from "@/components/landing/leitner-box-styles";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { riseStyle } from "@/components/ui/rise";
-import {
-  ADVANCED_MIN,
-  CLEAN_SWEEP,
-  COMEBACK_GAP,
-  PERFECT_WEEK,
-  PHOENIX_FALLS,
-  SHARPSHOOTER,
-  type BadgeId,
-  type TrackId,
-} from "@/features/achievements/achievements";
+import { PageTitle } from "@/components/ui/page-title";
+import { type BadgeId, type TrackId } from "@/features/achievements/achievements";
 import { CATALOG } from "@/features/achievements/catalog";
 import { buildCollection, cardsOf, groupsOf, isNewCard, isNewUnlock, type CatalogUnit, type TrackCard, type UnitState } from "@/features/achievements/collection";
 import { getBadgeRarity } from "@/features/achievements/queries";
+import { replayedUnlockDates } from "@/features/achievements/unlock-dates";
 import { fill } from "@/features/i18n/locales";
 import { dateLocale, getPlatformI18n } from "@/features/i18n/platform";
 import { getAchievementsAndPublish } from "@/features/profile/queries";
 import { monthlyChallenges } from "@/features/rewards/challenges";
 import { medalForTier } from "@/features/rewards/levels";
-import { TENSES } from "@/features/writing/tenses";
+import { getPracticeRows } from "@/features/writing/history";
 import { createClient } from "@/lib/supabase/server";
 
 const card = "border-[3px] border-line shadow-brutal";
 const card_ = card;
-
-// Numbers the badge descriptions mention, from the rules themselves.
-const badgeValues: Partial<Record<BadgeId, Record<string, number>>> = {
-  comeback: { n: COMEBACK_GAP },
-  sharpshooter: { pct: SHARPSHOOTER.accuracy * 100, n: SHARPSHOOTER.minReviews },
-  advanced: { n: ADVANCED_MIN },
-  perfectWeek: { n: PERFECT_WEEK },
-  tenseMaster: { n: TENSES.length },
-  cleanSweep: { n: CLEAN_SWEEP },
-  phoenix: { n: PHOENIX_FALLS },
-};
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getPlatformI18n();
@@ -57,10 +41,11 @@ export default async function AchievementsPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const [{ local, record, stats, overview, ledgerAvailable }, { locale, t }, rarity] = await Promise.all([
+  const [{ local, record, stats, overview, ledgerAvailable }, { locale, t }, rarity, practice] = await Promise.all([
     getAchievementsAndPublish(supabase, user.id),
     getPlatformI18n(),
     getBadgeRarity(supabase),
+    getPracticeRows(supabase),
   ]);
   const a = t.achievements;
   const number = (n: number) => n.toLocaleString(dateLocale(locale));
@@ -71,7 +56,9 @@ export default async function AchievementsPage() {
   const monthName = (month: string) => monthFormat.format(new Date(`${month}-01T00:00:00Z`));
   const current = challenges.current;
 
-  const c = buildCollection(CATALOG, ledgerAvailable ? record.unlockedAt : null, local);
+  // Dates for what the server doesn't record yet; the record's own rows win.
+  const replayed = replayedUnlockDates(practice, [...stats.days.map((d) => d.day), ...overview.frozenDays]);
+  const c = buildCollection(CATALOG, ledgerAvailable ? new Map([...replayed, ...record.unlockedAt]) : null, local);
   const cards = cardsOf(c);
   const groups = groupsOf(cards);
   // eslint-disable-next-line react-hooks/purity -- a server render: "new" is decided at request time
@@ -273,12 +260,8 @@ export default async function AchievementsPage() {
 
   return (
     <div className="space-y-10">
-      <header className="rise space-y-3 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-5 lg:space-y-0" style={riseStyle(0)}>
-        <h1 className="text-3xl font-black tracking-tight uppercase sm:text-4xl">
-          {a.title}
-          <span className="text-primary">.</span>
-        </h1>
-        <p className="max-w-xl font-semibold text-muted">{a.lead}</p>
+      <header className="rise" style={riseStyle(0)}>
+        <PageTitle>{a.title}</PageTitle>
       </header>
 
       {!ledgerAvailable && (
@@ -365,7 +348,7 @@ export default async function AchievementsPage() {
         </section>
       </div>
 
-      {/* Recently unlocked: the permanent record's latest (dated rows only), the newest featured */}
+      {/* Recently unlocked: the latest with a known date, the newest featured */}
       <section aria-labelledby="recent-heading" className="rise" style={riseStyle(3)} data-testid="recently-unlocked">
         <h2 id="recent-heading" className="mb-4 text-xl font-black uppercase">
           {a.recent}
@@ -425,6 +408,10 @@ export default async function AchievementsPage() {
         )}
       </section>
 
+      <div className="rise" style={riseStyle(4)}>
+        <LevelRewards level={overview.level.level} t={t} />
+      </div>
+
       {/* Every achievement, grouped as on the original page: badges, milestones, topics */}
       {(
         [
@@ -433,7 +420,7 @@ export default async function AchievementsPage() {
           ["topics", a.topicTitle, groups.topics],
         ] as const
       ).map(([key, title, list], g) => (
-        <section key={key} aria-labelledby={`${key}-heading`} className="rise" style={riseStyle(4 + g)} data-testid={`group-${key}`}>
+        <section key={key} aria-labelledby={`${key}-heading`} className="rise" style={riseStyle(5 + g)} data-testid={`group-${key}`}>
           <h2 id={`${key}-heading`} className="mb-4 text-xl font-black uppercase">
             {title}{" "}
             <span className="text-muted">

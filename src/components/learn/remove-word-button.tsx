@@ -25,7 +25,7 @@ export function RemoveWordButton({
   const [error, setError] = useState(false);
 
   const link =
-    "min-h-11 cursor-pointer px-1 text-sm font-black underline decoration-[3px] underline-offset-4 hover:decoration-mark";
+    "min-h-11 cursor-pointer px-1 text-sm font-black uppercase underline decoration-2 underline-offset-4 hover:decoration-mark";
 
   async function remove() {
     if (isRemoving) return;

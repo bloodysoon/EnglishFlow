@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
+import { logSupabaseError } from "@/lib/supabase/log-error";
 import type { GrammarIssue } from "./grammar-check";
 import { tenseSchema, type Tense } from "./tenses";
 
@@ -69,6 +70,29 @@ export async function getWritingStats(supabase: SupabaseClient): Promise<Writing
   if (clean.error) throw clean.error;
   if (tensed.error) throw tensed.error;
   return { sentences: all.count ?? 0, cleanSentences: clean.count ?? 0, ...tenseCoverage(tensed.data ?? []) };
+}
+
+export type PracticeRow = {
+  created_at: string;
+  word_id: string;
+  tense: string | null;
+  tense_ok: boolean | null;
+  issues: unknown[];
+};
+
+// My sentences, oldest first, to date the achievements they earned. RLS keeps other learners' rows out.
+// shortcut: the first 1000 (the API row cap); later ones date nothing, page through if learners get past that.
+export async function getPracticeRows(supabase: SupabaseClient): Promise<PracticeRow[]> {
+  const { data, error } = await supabase
+    .from("practice_sentences")
+    .select("created_at, word_id, tense, tense_ok, issues")
+    .order("created_at");
+  if (error) {
+    // Those achievements just stay undated.
+    logSupabaseError("[Writing] Practice rows failed", error);
+    return [];
+  }
+  return data;
 }
 
 // Distinct tenses overall, and the most tenses on a single word.

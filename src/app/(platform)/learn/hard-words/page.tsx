@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
-import { BackLink } from "@/components/learn/back-link";
 import { HardWordList } from "@/components/learn/hard-word-list";
 import { buttonClasses } from "@/components/ui/button";
+import { PageTitle } from "@/components/ui/page-title";
 import { fill } from "@/features/i18n/locales";
 import { getPlatformI18n } from "@/features/i18n/platform";
 import { getHardWords } from "@/features/learning/queries";
@@ -37,13 +37,9 @@ export default async function HardWordsPage({ searchParams }: PageProps<"/learn/
     <div className="space-y-8">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-3 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-5 lg:space-y-0">
-          <h1 className="text-3xl font-black tracking-tight uppercase sm:text-4xl">
-            {d.hardWords}
-            <span className="text-primary">.</span>
-          </h1>
+          <PageTitle parent={{ href: "/dashboard", label: t.nav.dashboard }}>{d.hardWords}</PageTitle>
           <p className="max-w-xl font-semibold text-muted">{d.hardWordsHint}</p>
         </div>
-        <BackLink href="/dashboard" label={t.nav.dashboard} />
       </header>
 
       {words.length === 0 ? (

@@ -86,6 +86,38 @@ export async function getHardWords(supabase: SupabaseClient, limit = 5, offset =
   }));
 }
 
+export type ReviewEvent = { wordId: string; remembered: boolean; at: string };
+
+// Every review since a UTC day, newest first.
+// shortcut: at most 10 pages of the 1000-row API cap (10 000 reviews); aggregate in SQL if learners get past that.
+export async function getReviewsSince(supabase: SupabaseClient, userId: string, day: string): Promise<ReviewEvent[]> {
+  const PAGE = 1000;
+  const events: ReviewEvent[] = [];
+  for (let page = 0; page < 10; page++) {
+    const { data, error } = await supabase
+      .from("xp_events")
+      .select("word_id, reason, created_at")
+      .eq("user_id", userId)
+      .in("reason", ["review_remembered", "review_forgot"])
+      .not("word_id", "is", null)
+      .gte("created_at", `${day}T00:00:00Z`)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(page * PAGE, (page + 1) * PAGE - 1);
+    if (error) throw error;
+    const rows = data as Row[];
+    events.push(
+      ...rows.map((row) => ({
+        wordId: String(row.word_id),
+        remembered: row.reason === "review_remembered",
+        at: String(row.created_at),
+      })),
+    );
+    if (rows.length < PAGE) break;
+  }
+  return events;
+}
+
 // ---------------------------------------------------------------------
 // Statistics page (aggregated in SQL by my_statistics)
 // ---------------------------------------------------------------------
@@ -218,12 +250,25 @@ export async function getTimeline(supabase: SupabaseClient): Promise<TimelineDay
 }
 
 // One event of a timeline day, for the day's detail view.
-export type DayStep = TimelineStep & { wordId: string; lemma: string; level: string | null };
+export type DayStep = TimelineStep & {
+  wordId: string;
+  lemma: string;
+  level: string | null;
+  translation: string | null;
+  // Where the word is now, not on that day; no box while it is known or waits in the queue.
+  box: number | null;
+  known: boolean;
+};
 
 // Everything that happened on one UTC day, oldest first. Each touched word's
 // whole log is replayed so box moves are right, then cut to the day.
 // shortcut: words removed since drop out (no added_at to replay from); reads up to 1000 log rows.
-export async function getDaySteps(supabase: SupabaseClient, userId: string, day: string): Promise<DayStep[]> {
+export async function getDaySteps(
+  supabase: SupabaseClient,
+  userId: string,
+  day: string,
+  language: "ru" | "ro" | "id",
+): Promise<DayStep[]> {
   const from = `${day}T00:00:00Z`;
   const to = new Date(Date.parse(from) + 86_400_000).toISOString();
   const [events, added, practice] = await Promise.all([
@@ -248,7 +293,12 @@ export async function getDaySteps(supabase: SupabaseClient, userId: string, day:
   if (ids.length === 0) return [];
 
   const [mine, log] = await Promise.all([
-    supabase.from("user_words").select("word_id, added_at, words(lemma, cefr_level)").eq("user_id", userId).in("word_id", ids),
+    supabase
+      .from("user_words")
+      .select("word_id, added_at, box, due_on, known, words(lemma, cefr_level, word_translations(language, translation))")
+      .eq("user_id", userId)
+      .in("word_id", ids)
+      .eq("words.word_translations.language", language),
     supabase
       .from("xp_events")
       .select("word_id, reason, amount, created_at")
@@ -269,6 +319,9 @@ export async function getDaySteps(supabase: SupabaseClient, userId: string, day:
       const wordId = String(w.word_id);
       const lemma = String((w.words as Row | null)?.lemma ?? "");
       const level = ((w.words as Row | null)?.cefr_level as string | null) ?? null;
+      const translation = (((w.words as Row | null)?.word_translations as Row[] | undefined)?.[0]?.translation as string | undefined) ?? null;
+      const known = w.known === true;
+      const box = known || w.due_on === null ? null : Number(w.box);
       const steps = withPractice(
         wordTimeline(
           String(w.added_at),
@@ -278,7 +331,7 @@ export async function getDaySteps(supabase: SupabaseClient, userId: string, day:
         ),
         practiceRows.filter((p) => p.word_id === w.word_id).map(toPracticeEntry),
       );
-      return steps.filter((s) => inDay(s.at)).map((s) => ({ ...s, wordId, lemma, level }));
+      return steps.filter((s) => inDay(s.at)).map((s) => ({ ...s, wordId, lemma, level, translation, box, known }));
     })
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }

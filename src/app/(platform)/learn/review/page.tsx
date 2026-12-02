@@ -6,6 +6,7 @@ import { LearnPanelsProvider } from "@/components/learn/learn-panels";
 import { ReviewSession } from "@/components/learn/review-session";
 import { buttonClasses } from "@/components/ui/button";
 import { riseStyle } from "@/components/ui/rise";
+import { PageTitle } from "@/components/ui/page-title";
 import { getLearningOverview, getReviewQueue } from "@/features/learning/queries";
 import { LEARN_HIDDEN_COOKIE, parseHiddenPanels } from "@/features/learning/learn-panels";
 import { introduceTodaysWords } from "@/features/learning/server";
@@ -52,10 +53,7 @@ export default async function ReviewPage() {
     <div className="space-y-6 sm:space-y-8">
       {/* Same header as Learn: title, then the one way back. */}
       <header className="rise flex flex-wrap items-center justify-between gap-3" style={riseStyle(0)}>
-        <h1 className="text-3xl font-black tracking-tight uppercase sm:text-4xl">
-          {r.title}
-          <span className="text-primary">.</span>
-        </h1>
+        <PageTitle>{r.title}</PageTitle>
         {/* The empty state has its own "Back to Learn", so only one way back shows. */}
         {cards.length > 0 && (
           <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">

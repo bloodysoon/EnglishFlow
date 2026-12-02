@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Backpack,
   BarChart3,
   BookOpen,
   ChevronDown,
@@ -37,7 +36,6 @@ const navigation = [
   { key: "subscription", href: "/subscription", icon: Gem, ready: true },
   { key: "statistics", href: "/statistics", icon: BarChart3, ready: true },
   { key: "achievements", href: "/achievements", icon: Trophy, ready: true },
-  { key: "inventory", href: "/inventory", icon: Backpack, ready: true },
   { key: "friends", href: "/friends", icon: Users, ready: true },
   { key: "duels", href: "/duels", icon: Swords, ready: true },
   { key: "timeline", href: "/timeline", icon: History, ready: true },

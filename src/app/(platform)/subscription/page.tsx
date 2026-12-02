@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Check } from "lucide-react";
 
 import { riseStyle } from "@/components/ui/rise";
+import { PageTitle } from "@/components/ui/page-title";
 import { getPlatformI18n } from "@/features/i18n/platform";
 import { plural } from "@/features/i18n/plural";
 import { PLAN_ORDER, PLANS, getPlan, type Plan } from "@/features/subscription/plans";
@@ -24,9 +25,9 @@ export default async function SubscriptionPage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="rise text-3xl font-black tracking-tight uppercase sm:text-4xl" style={riseStyle(0)}>
-        {s.title}<span className="text-primary">.</span>
-      </h1>
+      <div className="rise" style={riseStyle(0)}>
+        <PageTitle>{s.title}</PageTitle>
+      </div>
 
       <ul className="grid gap-5 md:grid-cols-3">
         {PLAN_ORDER.map((id, i) => {

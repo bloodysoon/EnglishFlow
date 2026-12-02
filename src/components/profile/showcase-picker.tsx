@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Pin } from "lucide-react";
 
 import { badgeIconOf } from "@/components/achievements/icons";
-import { Button } from "@/components/ui/button";
+import { DialogForm, type FormStatus } from "@/components/profile/form-dialog";
 import { fill } from "@/features/i18n/locales";
 import type { PlatformDictionary } from "@/features/i18n/platform";
 import { updateShowcaseAction } from "@/features/profile/actions/update-showcase.action";
@@ -29,10 +29,11 @@ export function ShowcasePicker({
   unexpected: string;
 }) {
   const ERRORS = { invalid_data: unexpected, not_signed_in: sessionEnded, unexpected };
-  const [saved, setSaved] = useState(initial.filter((id) => earned.includes(id)));
+  // `initial` is refreshed by the save itself (revalidatePath in the action).
+  const saved = initial.filter((id) => earned.includes(id));
   const [pinned, setPinned] = useState(saved);
   const [isSaving, setIsSaving] = useState(false);
-  const [status, setStatus] = useState<{ kind: "saved" } | { kind: "error"; message: string } | null>(null);
+  const [status, setStatus] = useState<FormStatus>(null);
   const changed = pinned.join() !== saved.join();
 
   function toggle(id: string) {
@@ -52,7 +53,6 @@ export function ShowcasePicker({
     try {
       const result = await updateShowcaseAction(pinned);
       if (result.success) {
-        setSaved(pinned);
         setStatus({ kind: "saved" });
       } else {
         setStatus({ kind: "error", message: ERRORS[result.error] });
@@ -64,10 +64,13 @@ export function ShowcasePicker({
     }
   }
 
-  if (earned.length === 0) return <p className="font-semibold text-muted">{t.noEarned}</p>;
+  if (earned.length === 0) return <p className="p-6 font-semibold text-muted">{t.noEarned}</p>;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <DialogForm onSubmit={handleSubmit} isSaving={isSaving} changed={changed} status={status} labels={t}>
+      <p className="mb-3 text-sm font-black" aria-live="polite">
+        {pinned.length} / {SHOWCASE_MAX}
+      </p>
       <ul className="flex flex-wrap gap-2">
         {earned.map((id) => {
           const Icon = badgeIconOf(id, badgeCategories[id]);
@@ -91,15 +94,6 @@ export function ShowcasePicker({
         })}
       </ul>
 
-      <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={isSaving || !changed}>
-          {isSaving ? t.saving : t.save}
-        </Button>
-        <p role="status" className="text-sm font-bold">
-          {status?.kind === "saved" && t.saved}
-          {status?.kind === "error" && <span className="text-mark">{status.message}</span>}
-        </p>
-      </div>
-    </form>
+    </DialogForm>
   );
 }

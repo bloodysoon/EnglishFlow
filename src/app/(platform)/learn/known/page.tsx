@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { BackLink } from "@/components/learn/back-link";
 import { buttonClasses } from "@/components/ui/button";
+import { PageTitle } from "@/components/ui/page-title";
 import { fill } from "@/features/i18n/locales";
 import { getPlatformI18n } from "@/features/i18n/platform";
 import { plural } from "@/features/i18n/plural";
@@ -33,11 +33,7 @@ export default async function KnownWordsPage() {
     <div className="space-y-8">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-3 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-5 lg:space-y-0">
-          <h1 className="text-3xl font-black tracking-tight uppercase sm:text-4xl">
-            {k.title}
-            <span className="text-primary">.</span>
-          </h1>
-          <p className="max-w-xl font-semibold text-muted">{k.lead}</p>
+          <PageTitle parent={{ href: "/learn/new-words", label: t.common.learn }}>{k.title}</PageTitle>
           {words.length > 0 && (
             <div className="flex flex-wrap gap-3 pt-2 lg:basis-full lg:pt-3">
               {[10, 20].map((n) => (
@@ -52,7 +48,6 @@ export default async function KnownWordsPage() {
             </div>
           )}
         </div>
-        <BackLink href="/learn/new-words" label={t.common.learn} />
       </header>
 
       {words.length === 0 ? (

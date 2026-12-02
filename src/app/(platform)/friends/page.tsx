@@ -8,6 +8,7 @@ import { FriendActions } from "@/components/friends/friend-actions";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { buttonClasses } from "@/components/ui/button";
 import { riseStyle } from "@/components/ui/rise";
+import { PageTitle } from "@/components/ui/page-title";
 import { groupFriends, type Friend, type FriendKind } from "@/features/friends/friends";
 import { getFriends } from "@/features/friends/queries";
 import { fill } from "@/features/i18n/locales";
@@ -78,12 +79,8 @@ export default async function FriendsPage() {
 
   return (
     <div className="space-y-10">
-      <header className="rise space-y-3 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-5 lg:space-y-0" style={riseStyle(0)}>
-        <h1 className="text-3xl font-black tracking-tight uppercase sm:text-4xl">
-          {f.title}
-          <span className="text-primary">.</span>
-        </h1>
-        <p className="max-w-xl font-semibold text-muted">{f.lead}</p>
+      <header className="rise" style={riseStyle(0)}>
+        <PageTitle>{f.title}</PageTitle>
       </header>
 
       <div className="rise" style={riseStyle(1)}>

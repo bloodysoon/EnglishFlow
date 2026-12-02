@@ -34,6 +34,7 @@ export async function updateProfileAction(input: unknown): Promise<Result> {
       return { success: false, error: "unexpected" };
     }
 
+    revalidatePath("/profile");
     revalidatePath(`/u/${parsed.data.username}`);
     return { success: true, username: parsed.data.username };
   } catch {

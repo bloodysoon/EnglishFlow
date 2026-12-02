@@ -8,6 +8,7 @@ import { avatarTone, paperLight } from "@/components/duels/paper";
 import { DuelInviteActions, DuelLauncher } from "@/components/duels/duel-launcher";
 import { buttonClasses } from "@/components/ui/button";
 import { riseStyle } from "@/components/ui/rise";
+import { PageTitle } from "@/components/ui/page-title";
 import { LEAGUES, type DuelSummary, type League } from "@/features/duels/duels";
 import { getDuels } from "@/features/duels/queries";
 import { getFriends } from "@/features/friends/queries";
@@ -55,12 +56,8 @@ export default async function DuelsPage({ searchParams }: Props) {
   return (
     <div className="space-y-10">
       <header className="rise relative flex items-end justify-between gap-6" style={riseStyle(0)}>
-        <div className="space-y-2">
-          <h1 className="text-4xl font-black tracking-tight uppercase sm:text-6xl">
-            {d.title}
-            <span className="text-box-4">.</span>
-          </h1>
-          <p className="max-w-xl font-semibold text-muted">{d.lead}</p>
+        <div>
+          <PageTitle size="text-4xl sm:text-6xl">{d.title}</PageTitle>
         </div>
         {/* The duel mark, leaning over the panel's corner on wide screens. */}
         <DuelArt className="hidden h-32 w-40 shrink-0 -mb-12 translate-y-2 md:block lg:mr-10" />
